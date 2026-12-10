@@ -2,7 +2,7 @@
 
 _Last updated: 2026-12-10_
 
-DropWarden does not collect, transmit or sell any personal data. It has no server, no analytics, no tracking and no ads.
+DropWarden does not collect, transmit or sell any personal data. It has no analytics, no tracking and no ads, and it needs no account. The only server involved is the optional Pro license server described below.
 
 ## What is stored
 Everything stays on your device, in the browser's extension storage (`storage.local`): your settings, game queue, cached game lists, drop progress, statistics and claim history. Uninstalling the extension deletes it.

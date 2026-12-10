@@ -5,7 +5,11 @@ const PLANS = {
 };
 
 const KEY_PATTERN = /^DW-[0-9A-F]{8}-[0-9A-F]{8}-[0-9A-F]{8}-[0-9A-F]{8}$/;
-const SESSION_PATTERN = /^cs_[A-Za-z0-9_]+$/;
+const SESSION_PATTERN = /^cs_[A-Za-z0-9_]{1,200}$/;
+const EXTENSION_ORIGIN = /^(chrome|moz)-extension:\/\/[a-z0-9-]{1,64}$/i;
+const APP_TAG = "dropwarden";
+const MAX_BODY_BYTES = 1024;
+const BIND_TTL_S = 60 * 60 * 24 * 90;
 const GRACE_MS = 3 * 24 * 60 * 60 * 1000;
 const SIGNATURE_TOLERANCE_S = 300;
 const SESSION_TTL_S = 60 * 60 * 24 * 30;
@@ -17,9 +21,9 @@ const DEVICE_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f
 const STRIPE_API = "https://api.stripe.com/v1";
 
 const CORS = {
-  "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type",
+  Vary: "Origin",
 };
 
 const PAGE_HEADERS = {
@@ -90,6 +94,7 @@ async function checkout(request, env) {
     "line_items[0][quantity]": "1",
     success_url: `${url.origin}/success?session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: env.SITE_URL,
+    "metadata[app]": APP_TAG,
   };
   if (env.MANAGED_PAYMENTS === "false") {
     params.allow_promotion_codes = "true";
@@ -117,12 +122,16 @@ async function buildRecord(env, session) {
 }
 
 async function completeCheckout(env, session) {
+  if (session.metadata?.app !== APP_TAG || session.payment_status !== "paid") return;
   const key = await deriveKey(env, session.id);
   if (!(await env.LICENSES.get(`key:${key}`))) {
     await env.LICENSES.put(`key:${key}`, JSON.stringify(await buildRecord(env, session)));
   }
   if (session.mode === "subscription") await env.LICENSES.put(`sub:${session.subscription}`, key);
-  if (session.mode === "payment" && session.payment_intent) await env.LICENSES.put(`pi:${session.payment_intent}`, key);
+  if (session.mode === "payment" && session.payment_intent) {
+    await env.LICENSES.put(`pi:${session.payment_intent}`, key);
+    if (await env.LICENSES.get(`revokedpi:${session.payment_intent}`)) await env.LICENSES.put(`revoked:${key}`, "1");
+  }
   await env.LICENSES.put(`session:${session.id}`, key, { expirationTtl: SESSION_TTL_S });
 }
 
@@ -158,7 +167,7 @@ async function invoiceOfPaymentIntent(env, paymentIntent) {
   return payments.data?.[0]?.invoice ?? null;
 }
 
-async function revokeCharge(env, charge) {
+async function findLicense(env, charge) {
   const invoiceId = charge.invoice ?? (await invoiceOfPaymentIntent(env, charge.payment_intent));
   const subscriptionId =
     (invoiceId ? await env.LICENSES.get(`inv:${invoiceId}`) : null) ??
@@ -166,27 +175,51 @@ async function revokeCharge(env, charge) {
   const key =
     (subscriptionId ? await env.LICENSES.get(`sub:${subscriptionId}`) : null) ??
     (charge.payment_intent ? await env.LICENSES.get(`pi:${charge.payment_intent}`) : null);
-  if (key) await env.LICENSES.put(`revoked:${key}`, "1");
-  else if (subscriptionId) await env.LICENSES.put(`revokedsub:${subscriptionId}`, "1");
+  return { key, subscriptionId };
 }
 
+async function revokeCharge(env, charge) {
+  const { key, subscriptionId } = await findLicense(env, charge);
+  if (key) await env.LICENSES.put(`revoked:${key}`, "1");
+  else if (subscriptionId) await env.LICENSES.put(`revokedsub:${subscriptionId}`, "1");
+  else if (charge.payment_intent) await env.LICENSES.put(`revokedpi:${charge.payment_intent}`, "1");
+}
+
+async function restoreCharge(env, charge) {
+  const { key, subscriptionId } = await findLicense(env, charge);
+  if (key) await env.LICENSES.delete(`revoked:${key}`);
+  if (subscriptionId) await env.LICENSES.delete(`revokedsub:${subscriptionId}`);
+  if (charge.payment_intent) await env.LICENSES.delete(`revokedpi:${charge.payment_intent}`);
+}
+
+const disputedCharge = async (env, dispute) => (dispute.charge ? stripe(env, `/charges/${dispute.charge}`, {}, "GET") : dispute);
+
 const HANDLERS = {
-  "checkout.session.completed": (env, object) => (object.payment_status === "unpaid" ? undefined : completeCheckout(env, object)),
+  "checkout.session.completed": completeCheckout,
   "checkout.session.async_payment_succeeded": (env, object) => completeCheckout(env, object),
   "invoice.paid": recordInvoice,
   "customer.subscription.deleted": cancelSubscription,
   "charge.refunded": (env, object) => (object.refunded ? revokeCharge(env, object) : undefined),
-  "charge.dispute.created": async (env, object) => revokeCharge(env, object.charge ? await stripe(env, `/charges/${object.charge}`, {}, "GET") : object),
+  "charge.dispute.created": async (env, object) => revokeCharge(env, await disputedCharge(env, object)),
+  "charge.dispute.closed": async (env, object) => (object.status === "won" ? restoreCharge(env, await disputedCharge(env, object)) : undefined),
 };
 
 async function webhook(request, env) {
   const body = await request.text();
   if (!(await signatureIsValid(body, request.headers.get("Stripe-Signature"), env.STRIPE_WEBHOOK_SECRET))) return json({ error: "bad signature" }, 400);
   const event = JSON.parse(body);
+  if (env.LIVEMODE && event.livemode !== (env.LIVEMODE === "true")) return json({ received: true });
   const seen = `evt:${event.id}`;
-  if (event.id && (await env.LICENSES.get(seen))) return json({ received: true });
-  await HANDLERS[event.type]?.(env, event.data.object);
-  if (event.id) await env.LICENSES.put(seen, "1", { expirationTtl: EVENT_TTL_S });
+  if (event.id) {
+    if (await env.LICENSES.get(seen)) return json({ received: true });
+    await env.LICENSES.put(seen, "1", { expirationTtl: EVENT_TTL_S });
+  }
+  try {
+    await HANDLERS[event.type]?.(env, event.data.object);
+  } catch (error) {
+    if (event.id) await env.LICENSES.delete(seen);
+    throw error;
+  }
   return json({ received: true });
 }
 
@@ -225,9 +258,25 @@ function isActive(record) {
   return end === null || end + GRACE_MS > Date.now();
 }
 
+async function readBody(request) {
+  const text = await request.text();
+  if (text.length > MAX_BODY_BYTES) return {};
+  const body = (() => {
+    try {
+      return JSON.parse(text);
+    } catch {
+      return null;
+    }
+  })();
+  return body !== null && typeof body === "object" && !Array.isArray(body) ? body : {};
+}
+
+const asString = (value) => (typeof value === "string" ? value : "");
+
 async function readDevice(request) {
-  const { key, device } = await request.json().catch(() => ({}));
-  return { key, device: DEVICE_PATTERN.test(device ?? "") ? device : null };
+  const body = await readBody(request);
+  const device = asString(body.device);
+  return { key: asString(body.key), device: DEVICE_PATTERN.test(device) ? device : null };
 }
 
 async function verify(request, env) {
@@ -237,7 +286,7 @@ async function verify(request, env) {
   if (!device) return json({ valid: false, reason: "device" });
   const bound = await env.LICENSES.get(`bind:${key}`);
   if (bound && bound !== device) return json({ valid: false, reason: "used" });
-  if (!bound) await env.LICENSES.put(`bind:${key}`, device);
+  await env.LICENSES.put(`bind:${key}`, device, { expirationTtl: BIND_TTL_S });
   return json({ valid: true, plan: record.plan, expiresAt: record.expiresAt });
 }
 
@@ -248,8 +297,7 @@ async function release(request, env) {
 }
 
 async function portal(request, env) {
-  const { key } = await request.json().catch(() => ({}));
-  const record = await readRecord(env, key);
+  const record = await readRecord(env, asString((await readBody(request)).key));
   if (!record?.customer || record.revoked) return json({ error: "unknown license" }, 404);
   const session = await stripe(env, "/billing_portal/sessions", { customer: record.customer, return_url: env.SITE_URL });
   return json({ url: session.url });
@@ -257,16 +305,21 @@ async function portal(request, env) {
 
 const ROUTES = {
   "/checkout": { method: "GET", handler: checkout, limited: true },
-  "/success": { method: "GET", handler: success },
+  "/success": { method: "GET", handler: success, limited: true },
   "/webhook": { method: "POST", handler: webhook },
   "/verify": { method: "POST", handler: verify, limited: true, cors: true },
   "/portal": { method: "POST", handler: portal, limited: true, cors: true },
   "/release": { method: "POST", handler: release, limited: true, cors: true },
 };
 
-const withCors = (response) => {
+const corsHeaders = (request) => {
+  const origin = request.headers.get("Origin") ?? "";
+  return EXTENSION_ORIGIN.test(origin) ? { ...CORS, "Access-Control-Allow-Origin": origin } : CORS;
+};
+
+const withCors = (response, request) => {
   const wrapped = new Response(response.body, response);
-  for (const [name, value] of Object.entries(CORS)) wrapped.headers.set(name, value);
+  for (const [name, value] of Object.entries(corsHeaders(request))) wrapped.headers.set(name, value);
   return wrapped;
 };
 
@@ -283,20 +336,20 @@ export default {
     const path = new URL(request.url).pathname;
     const route = ROUTES[path];
     if (!route) return json({ error: "not found" }, 404);
-    if (request.method === "OPTIONS" && route.cors) return new Response(null, { status: 204, headers: CORS });
+    if (request.method === "OPTIONS" && route.cors) return new Response(null, { status: 204, headers: corsHeaders(request) });
     if (request.method !== route.method) return json({ error: "method not allowed" }, 405);
     if (!isConfigured(env)) return json({ error: "not configured" }, 503);
     try {
       if (route.limited && !(await allowed(request, env, path))) {
         const limited = json({ error: "too many requests" }, 429);
-        return route.cors ? withCors(limited) : limited;
+        return route.cors ? withCors(limited, request) : limited;
       }
       const response = await route.handler(request, env);
-      return route.cors ? withCors(response) : response;
+      return route.cors ? withCors(response, request) : response;
     } catch (error) {
       console.error(error.message);
       const failure = json({ error: "server error" }, 500);
-      return route.cors ? withCors(failure) : failure;
+      return route.cors ? withCors(failure, request) : failure;
     }
   },
 };
