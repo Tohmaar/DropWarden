@@ -28,7 +28,7 @@ const KEYS = [
   "frequency", "checkEvery", "checkEveryHint", "minutes", "language", "notifyMessage",
   "mature", "matureHint", "quality", "qualityHint", "qualityAuto", "qualityLowest",
   "nowFarming", "nothingFarming", "timeLeft", "timeUnknown", "earnedSession", "upNext", "nothingQueued", "dropsNav", "inProgress", "noProgress", "refreshProgress", "claimedByGame", "sessionLabel", "totalLabel", "webhook", "webhookHint", "schedule", "scheduleHint", "scheduleTo", "blocked", "blockedHint", "preferred", "preferredHint", "kickProgress", "hoursSuffix",
-  "proTitle", "proIntro", "proKeyPlaceholder", "proActivate", "proRemove", "proActive", "proInvalid", "proNetwork", "proUnavailable", "proBuy", "proLocked", "themeLabel", "themeHint", "themeGreen", "themeViolet", "themeBlue", "themeAmber", "themeRose", "alertsLabel", "alertsHint", "newGamesMessage", "exportLabel", "exportHint", "exportButton", "tabRules", "tabGeneral", "planMonthly", "planYearly", "planLifetime", "proManage",
+  "proTitle", "proIntro", "proKeyPlaceholder", "proActivate", "proRemove", "proActive", "proInvalid", "proNetwork", "proUnavailable", "proBuy", "proLocked", "themeLabel", "themeHint", "themeGreen", "themeViolet", "themeBlue", "themeAmber", "themeRose", "alertsLabel", "alertsHint", "newGamesMessage", "exportLabel", "exportHint", "exportButton", "tabRules", "tabGeneral", "planMonthly", "planYearly", "planLifetime", "proManage", "proUsed",
 ];
 
 const PACKS = {
@@ -44,6 +44,7 @@ const PACKS = {
     "Mature content", "Automatically accepts the mature-audience gate", "Stream quality", "Applied to the watched stream (Twitch)", "Auto", "Lowest (saves bandwidth)",
     "Now farming", "Nothing is being farmed right now", "≈ {time} left", "estimating…", "{n} claimed this session", "Up next", "Nothing queued", "Drops", "In progress", "No drop in progress yet. Progress shows up after the next inventory check.", "Check now", "Claimed per game", "This session", "All time", "Discord webhook", "Posts a message for every claimed drop", "Schedule", "Only farm between these hours", "to", "Blocked channels", "Comma-separated names, never watched", "Preferred channels", "Comma-separated names, watched first when live", "Drop progress is only available on Twitch", "h",
     "DropWarden Pro", "Core farming stays free forever. Pro adds comfort extras.", "License key", "Activate", "Remove", "Pro active. Thank you!", "This key is not valid.", "Could not reach the license server. Try again later.", "Pro is not available yet.", "Get Pro", "Pro feature", "Accent color", "Personalize DropWarden", "Green", "Violet", "Blue", "Amber", "Rose", "New game alerts", "Notifies you when a new game gets drops", "New on {platform}: {names} ({count})", "Export data", "Download your history and stats", "Export CSV", "Rules", "General", "Monthly", "Yearly", "Lifetime", "Manage",
+    "This key is already used on another device.",
   ],
   fr: [
     "Gardien de vos drops", "Farm", "Activité", "Réglages", "Farm {platform}", "Activer ou désactiver cette plateforme",
@@ -57,6 +58,7 @@ const PACKS = {
     "Contenus matures", "Accepte automatiquement l'avertissement de contenu mature", "Qualité du stream", "Appliquée au stream regardé (Twitch)", "Auto", "La plus basse (économise la bande passante)",
     "En cours de farm", "Rien n'est farmé pour le moment", "≈ {time} restantes", "estimation…", "{n} réclamé(s) cette session", "Ensuite", "Rien en file", "Drops", "En cours", "Aucun drop en cours. La progression apparaît après la prochaine vérification de l'inventaire.", "Vérifier maintenant", "Réclamés par jeu", "Cette session", "Depuis toujours", "Webhook Discord", "Envoie un message pour chaque drop réclamé", "Horaires", "Ne farme qu'entre ces heures", "à", "Chaînes bloquées", "Noms séparés par des virgules, jamais regardées", "Chaînes préférées", "Noms séparés par des virgules, regardées en priorité si en live", "La progression des drops n'est disponible que sur Twitch", "h",
     "DropWarden Pro", "Le farm de base reste gratuit pour toujours. Pro ajoute du confort.", "Clé de licence", "Activer", "Retirer", "Pro actif. Merci !", "Cette clé n'est pas valide.", "Serveur de licences injoignable. Réessayez plus tard.", "Pro n'est pas encore disponible.", "Passer Pro", "Fonction Pro", "Couleur d'accent", "Personnalisez DropWarden", "Vert", "Violet", "Bleu", "Ambre", "Rose", "Alertes nouveaux jeux", "Vous prévient quand un nouveau jeu a des drops", "Nouveau sur {platform} : {names} ({count})", "Exporter les données", "Téléchargez votre historique et vos stats", "Exporter en CSV", "Règles", "Général", "Mensuel", "Annuel", "À vie", "Gérer",
+    "Cette clé est déjà utilisée sur un autre appareil.",
   ],
   es: [
     "Guardián de tus drops", "Farmeo", "Actividad", "Ajustes", "Farmeo en {platform}", "Activar o desactivar esta plataforma",
@@ -70,6 +72,7 @@ const PACKS = {
     "Contenido para adultos", "Acepta automáticamente el aviso de contenido para adultos", "Calidad del stream", "Se aplica al stream visto (Twitch)", "Auto", "La más baja (ahorra datos)",
     "Farmeando ahora", "No se está farmeando nada ahora mismo", "≈ {time} restantes", "calculando…", "{n} reclamados en esta sesión", "A continuación", "Nada en cola", "Drops", "En curso", "Aún no hay drops en curso. El progreso aparece tras la próxima revisión del inventario.", "Comprobar ahora", "Reclamados por juego", "Esta sesión", "Total", "Webhook de Discord", "Publica un mensaje por cada drop reclamado", "Horario", "Solo farmea entre estas horas", "a", "Canales bloqueados", "Nombres separados por comas, nunca se ven", "Canales preferidos", "Nombres separados por comas, se ven primero si están en directo", "El progreso de los drops solo está disponible en Twitch", "h",
     "DropWarden Pro", "El farm básico es gratis para siempre. Pro añade comodidades.", "Clave de licencia", "Activar", "Quitar", "Pro activo. ¡Gracias!", "Esta clave no es válida.", "No se pudo contactar con el servidor de licencias. Inténtalo más tarde.", "Pro aún no está disponible.", "Obtener Pro", "Función Pro", "Color de acento", "Personaliza DropWarden", "Verde", "Violeta", "Azul", "Ámbar", "Rosa", "Alertas de juegos nuevos", "Te avisa cuando un juego nuevo tiene drops", "Nuevo en {platform}: {names} ({count})", "Exportar datos", "Descarga tu historial y estadísticas", "Exportar CSV", "Reglas", "General", "Mensual", "Anual", "De por vida", "Gestionar",
+    "Esta clave ya se usa en otro dispositivo.",
   ],
   de: [
     "Wächter deiner Drops", "Farmen", "Aktivität", "Einstellungen", "{platform}-Farmen", "Diese Plattform ein- oder ausschalten",
@@ -83,6 +86,7 @@ const PACKS = {
     "Inhalte für Erwachsene", "Bestätigt die Hinweisseite für Erwachsene automatisch", "Streamqualität", "Gilt für den angesehenen Stream (Twitch)", "Auto", "Niedrigste (spart Bandbreite)",
     "Aktuell am Farmen", "Aktuell wird nichts gefarmt", "noch ≈ {time}", "wird geschätzt…", "{n} in dieser Sitzung eingelöst", "Als Nächstes", "Nichts in der Warteschlange", "Drops", "In Arbeit", "Noch kein Drop in Arbeit. Der Fortschritt erscheint nach der nächsten Inventarprüfung.", "Jetzt prüfen", "Eingelöst pro Spiel", "Diese Sitzung", "Gesamt", "Discord-Webhook", "Sendet eine Nachricht für jeden eingelösten Drop", "Zeitplan", "Nur zwischen diesen Uhrzeiten farmen", "bis", "Gesperrte Kanäle", "Namen mit Komma getrennt, werden nie angesehen", "Bevorzugte Kanäle", "Namen mit Komma getrennt, werden bei Live zuerst angesehen", "Drop-Fortschritt gibt es nur bei Twitch", "Uhr",
     "DropWarden Pro", "Das Farmen bleibt für immer kostenlos. Pro bringt Komfort-Extras.", "Lizenzschlüssel", "Aktivieren", "Entfernen", "Pro aktiv. Danke!", "Dieser Schlüssel ist ungültig.", "Lizenzserver nicht erreichbar. Versuche es später erneut.", "Pro ist noch nicht verfügbar.", "Pro holen", "Pro-Funktion", "Akzentfarbe", "DropWarden anpassen", "Grün", "Violett", "Blau", "Bernstein", "Rosa", "Neue-Spiele-Hinweise", "Meldet dich, wenn ein neues Spiel Drops hat", "Neu auf {platform}: {names} ({count})", "Daten exportieren", "Verlauf und Statistiken herunterladen", "CSV exportieren", "Regeln", "Allgemein", "Monatlich", "Jährlich", "Lebenslang", "Verwalten",
+    "Dieser Schlüssel wird bereits auf einem anderen Gerät verwendet.",
   ],
   it: [
     "Il guardiano dei tuoi drop", "Farm", "Attività", "Impostazioni", "Farm {platform}", "Attiva o disattiva questa piattaforma",
@@ -96,6 +100,7 @@ const PACKS = {
     "Contenuti per adulti", "Accetta automaticamente l'avviso per contenuti per adulti", "Qualità dello stream", "Applicata allo stream guardato (Twitch)", "Auto", "La più bassa (risparmia banda)",
     "Farm in corso", "Al momento non si sta farmando nulla", "≈ {time} rimanenti", "stima in corso…", "{n} riscattati in questa sessione", "Prossimi", "Niente in coda", "Drop", "In corso", "Nessun drop in corso. Il progresso appare dopo il prossimo controllo dell'inventario.", "Controlla ora", "Riscattati per gioco", "Questa sessione", "Totale", "Webhook Discord", "Invia un messaggio per ogni drop riscattato", "Orari", "Farma solo in queste ore", "alle", "Canali bloccati", "Nomi separati da virgole, mai guardati", "Canali preferiti", "Nomi separati da virgole, guardati per primi se in live", "Il progresso dei drop è disponibile solo su Twitch", "h",
     "DropWarden Pro", "Il farming base resta gratis per sempre. Pro aggiunge comodità.", "Chiave di licenza", "Attiva", "Rimuovi", "Pro attivo. Grazie!", "Questa chiave non è valida.", "Server delle licenze non raggiungibile. Riprova più tardi.", "Pro non è ancora disponibile.", "Passa a Pro", "Funzione Pro", "Colore principale", "Personalizza DropWarden", "Verde", "Viola", "Blu", "Ambra", "Rosa", "Avvisi nuovi giochi", "Ti avvisa quando un nuovo gioco ha dei drop", "Novità su {platform}: {names} ({count})", "Esporta dati", "Scarica cronologia e statistiche", "Esporta CSV", "Regole", "Generale", "Mensile", "Annuale", "A vita", "Gestisci",
+    "Questa chiave è già usata su un altro dispositivo.",
   ],
   pt: [
     "O guardião dos seus drops", "Farm", "Atividade", "Definições", "Farm {platform}", "Ativar ou desativar esta plataforma",
@@ -109,6 +114,7 @@ const PACKS = {
     "Conteúdo para adultos", "Aceita automaticamente o aviso de conteúdo para adultos", "Qualidade da stream", "Aplicada à stream assistida (Twitch)", "Auto", "A mais baixa (poupa largura de banda)",
     "A farmar agora", "Nada está a ser farmado neste momento", "≈ {time} restantes", "a estimar…", "{n} resgatados nesta sessão", "A seguir", "Nada na fila", "Drops", "Em curso", "Ainda sem drops em curso. O progresso aparece após a próxima verificação do inventário.", "Verificar agora", "Resgatados por jogo", "Esta sessão", "Total", "Webhook do Discord", "Publica uma mensagem por cada drop resgatado", "Horário", "Só farma entre estas horas", "às", "Canais bloqueados", "Nomes separados por vírgulas, nunca vistos", "Canais preferidos", "Nomes separados por vírgulas, vistos primeiro se estiverem em direto", "O progresso dos drops só está disponível na Twitch", "h",
     "DropWarden Pro", "O farm básico fica grátis para sempre. O Pro traz extras de conforto.", "Chave de licença", "Ativar", "Remover", "Pro ativo. Obrigado!", "Esta chave não é válida.", "Não foi possível contactar o servidor de licenças. Tente mais tarde.", "O Pro ainda não está disponível.", "Obter Pro", "Função Pro", "Cor de destaque", "Personalize o DropWarden", "Verde", "Violeta", "Azul", "Âmbar", "Rosa", "Alertas de novos jogos", "Avisa quando um novo jogo tem drops", "Novo em {platform}: {names} ({count})", "Exportar dados", "Transfira o seu histórico e estatísticas", "Exportar CSV", "Regras", "Geral", "Mensal", "Anual", "Vitalício", "Gerir",
+    "Esta chave já está a ser usada noutro dispositivo.",
   ],
   nl: [
     "De bewaker van je drops", "Farmen", "Activiteit", "Instellingen", "{platform} farmen", "Dit platform in- of uitschakelen",
@@ -122,6 +128,7 @@ const PACKS = {
     "Inhoud voor volwassenen", "Accepteert automatisch de waarschuwing voor volwassen inhoud", "Streamkwaliteit", "Toegepast op de bekeken stream (Twitch)", "Auto", "Laagste (bespaart bandbreedte)",
     "Nu aan het farmen", "Er wordt nu niets gefarmd", "nog ≈ {time}", "schatten…", "{n} geclaimd deze sessie", "Hierna", "Niets in de wachtrij", "Drops", "Bezig", "Nog geen drops bezig. Voortgang verschijnt na de volgende inventariscontrole.", "Nu controleren", "Geclaimd per game", "Deze sessie", "Totaal", "Discord-webhook", "Plaatst een bericht voor elke geclaimde drop", "Schema", "Alleen farmen tussen deze uren", "tot", "Geblokkeerde kanalen", "Namen gescheiden door komma's, nooit bekeken", "Favoriete kanalen", "Namen gescheiden door komma's, eerst bekeken als ze live zijn", "Drop-voortgang is alleen beschikbaar op Twitch", "u",
     "DropWarden Pro", "Basis-farmen blijft voor altijd gratis. Pro voegt gemak toe.", "Licentiesleutel", "Activeren", "Verwijderen", "Pro actief. Bedankt!", "Deze sleutel is ongeldig.", "Licentieserver onbereikbaar. Probeer het later opnieuw.", "Pro is nog niet beschikbaar.", "Pro nemen", "Pro-functie", "Accentkleur", "Pas DropWarden aan", "Groen", "Paars", "Blauw", "Amber", "Roze", "Meldingen nieuwe games", "Waarschuwt je als een nieuwe game drops heeft", "Nieuw op {platform}: {names} ({count})", "Gegevens exporteren", "Download je geschiedenis en statistieken", "CSV exporteren", "Regels", "Algemeen", "Maandelijks", "Jaarlijks", "Levenslang", "Beheren",
+    "Deze sleutel wordt al op een ander apparaat gebruikt.",
   ],
   pl: [
     "Strażnik Twoich dropów", "Farmienie", "Aktywność", "Ustawienia", "Farmienie {platform}", "Włącz lub wyłącz tę platformę",
@@ -135,6 +142,7 @@ const PACKS = {
     "Treści dla dorosłych", "Automatycznie akceptuje ostrzeżenie o treściach dla dorosłych", "Jakość streamu", "Stosowana do oglądanego streamu (Twitch)", "Auto", "Najniższa (oszczędza łącze)",
     "Teraz farmi", "Nic nie jest teraz farmione", "jeszcze ≈ {time}", "szacowanie…", "{n} odebranych w tej sesji", "Dalej", "Nic w kolejce", "Dropy", "W toku", "Brak dropów w toku. Postęp pojawi się po następnym sprawdzeniu ekwipunku.", "Sprawdź teraz", "Odebrane wg gry", "Ta sesja", "Łącznie", "Webhook Discord", "Wysyła wiadomość przy każdym odebranym dropie", "Harmonogram", "Farmi tylko w tych godzinach", "do", "Zablokowane kanały", "Nazwy oddzielone przecinkami, nigdy nie oglądane", "Ulubione kanały", "Nazwy oddzielone przecinkami, oglądane w pierwszej kolejności na żywo", "Postęp dropów jest dostępny tylko na Twitchu", "h",
     "DropWarden Pro", "Podstawowy farming jest darmowy na zawsze. Pro dodaje wygodne dodatki.", "Klucz licencyjny", "Aktywuj", "Usuń", "Pro aktywne. Dziękujemy!", "Ten klucz jest nieprawidłowy.", "Nie można połączyć się z serwerem licencji. Spróbuj później.", "Pro nie jest jeszcze dostępne.", "Kup Pro", "Funkcja Pro", "Kolor wiodący", "Dostosuj DropWarden", "Zielony", "Fioletowy", "Niebieski", "Bursztynowy", "Różowy", "Alerty o nowych grach", "Powiadamia, gdy nowa gra ma dropy", "Nowość na {platform}: {names} ({count})", "Eksport danych", "Pobierz historię i statystyki", "Eksportuj CSV", "Reguły", "Ogólne", "Miesięcznie", "Rocznie", "Dożywotnio", "Zarządzaj",
+    "Ten klucz jest już używany na innym urządzeniu.",
   ],
   sv: [
     "Vaktare av dina drops", "Farma", "Aktivitet", "Inställningar", "Farma {platform}", "Aktivera eller inaktivera den här plattformen",
@@ -148,6 +156,7 @@ const PACKS = {
     "Innehåll för vuxna", "Godkänner automatiskt varningen för vuxeninnehåll", "Streamkvalitet", "Används på streamen som visas (Twitch)", "Auto", "Lägsta (sparar bandbredd)",
     "Farmar nu", "Inget farmas just nu", "≈ {time} kvar", "uppskattar…", "{n} hämtade denna session", "Härnäst", "Inget i kön", "Drops", "Pågår", "Inga drops pågår än. Framsteg visas efter nästa inventariekontroll.", "Kontrollera nu", "Hämtade per spel", "Denna session", "Totalt", "Discord-webhook", "Skickar ett meddelande för varje hämtad drop", "Schema", "Farma bara mellan dessa timmar", "till", "Blockerade kanaler", "Namn separerade med komma, tittas aldrig på", "Favoritkanaler", "Namn separerade med komma, tittas på först när de är live", "Dropframsteg finns bara på Twitch", "h",
     "DropWarden Pro", "Grundläggande farmning är gratis för alltid. Pro ger extra bekvämlighet.", "Licensnyckel", "Aktivera", "Ta bort", "Pro aktivt. Tack!", "Nyckeln är ogiltig.", "Kunde inte nå licensservern. Försök igen senare.", "Pro är inte tillgängligt än.", "Skaffa Pro", "Pro-funktion", "Accentfärg", "Anpassa DropWarden", "Grön", "Violett", "Blå", "Bärnsten", "Rosa", "Aviseringar om nya spel", "Meddelar när ett nytt spel får drops", "Nytt på {platform}: {names} ({count})", "Exportera data", "Ladda ner historik och statistik", "Exportera CSV", "Regler", "Allmänt", "Månadsvis", "Årsvis", "Livstid", "Hantera",
+    "Den här nyckeln används redan på en annan enhet.",
   ],
   tr: [
     "Drop'larınızın koruyucusu", "Farm", "Etkinlik", "Ayarlar", "{platform} farmı", "Bu platformu aç veya kapat",
@@ -161,6 +170,7 @@ const PACKS = {
     "Yetişkin içerik", "Yetişkin içerik uyarısını otomatik kabul eder", "Yayın kalitesi", "İzlenen yayına uygulanır (Twitch)", "Otomatik", "En düşük (bant genişliğinden tasarruf)",
     "Şu an farmlanıyor", "Şu an hiçbir şey farmlanmıyor", "≈ {time} kaldı", "tahmin ediliyor…", "Bu oturumda {n} alındı", "Sıradaki", "Kuyrukta bir şey yok", "Drop'lar", "Devam eden", "Henüz devam eden drop yok. İlerleme bir sonraki envanter kontrolünden sonra görünür.", "Şimdi kontrol et", "Oyun başına alınan", "Bu oturum", "Tüm zamanlar", "Discord webhook", "Alınan her drop için mesaj gönderir", "Zamanlama", "Yalnızca bu saatler arasında farmla", "–", "Engellenen kanallar", "Virgülle ayrılmış adlar, hiç izlenmez", "Tercih edilen kanallar", "Virgülle ayrılmış adlar, canlıysa önce izlenir", "Drop ilerlemesi yalnızca Twitch'te mevcut", "sa",
     "DropWarden Pro", "Temel farm sonsuza dek ücretsiz kalır. Pro konfor özellikleri ekler.", "Lisans anahtarı", "Etkinleştir", "Kaldır", "Pro etkin. Teşekkürler!", "Bu anahtar geçerli değil.", "Lisans sunucusuna ulaşılamadı. Daha sonra tekrar deneyin.", "Pro henüz kullanılamıyor.", "Pro'yu al", "Pro özelliği", "Vurgu rengi", "DropWarden'ı kişiselleştir", "Yeşil", "Mor", "Mavi", "Kehribar", "Pembe", "Yeni oyun uyarıları", "Yeni bir oyunda drop olunca bildirir", "{platform} üzerinde yeni: {names} ({count})", "Verileri dışa aktar", "Geçmişi ve istatistikleri indir", "CSV dışa aktar", "Kurallar", "Genel", "Aylık", "Yıllık", "Ömür boyu", "Yönet",
+    "Bu anahtar zaten başka bir cihazda kullanılıyor.",
   ],
   ru: [
     "Страж ваших дропов", "Фарм", "Активность", "Настройки", "Фарм {platform}", "Включить или отключить эту платформу",
@@ -174,6 +184,7 @@ const PACKS = {
     "Контент 18+", "Автоматически принимает предупреждение о контенте 18+", "Качество стрима", "Применяется к просматриваемому стриму (Twitch)", "Авто", "Минимальное (экономит трафик)",
     "Сейчас фармится", "Сейчас ничего не фармится", "осталось ≈ {time}", "оценка…", "{n} получено за сессию", "Далее", "В очереди пусто", "Дропы", "В процессе", "Пока нет дропов в процессе. Прогресс появится после следующей проверки инвентаря.", "Проверить сейчас", "Получено по играм", "Эта сессия", "За всё время", "Вебхук Discord", "Отправляет сообщение за каждый полученный дроп", "Расписание", "Фармить только в эти часы", "до", "Заблокированные каналы", "Имена через запятую, никогда не смотрятся", "Любимые каналы", "Имена через запятую, смотрятся первыми, если в эфире", "Прогресс дропов доступен только на Twitch", "ч",
     "DropWarden Pro", "Базовый фарм всегда бесплатен. Pro добавляет удобства.", "Лицензионный ключ", "Активировать", "Удалить", "Pro активен. Спасибо!", "Этот ключ недействителен.", "Сервер лицензий недоступен. Повторите позже.", "Pro пока недоступен.", "Получить Pro", "Функция Pro", "Цвет акцента", "Настройте DropWarden", "Зелёный", "Фиолетовый", "Синий", "Янтарный", "Розовый", "Уведомления о новых играх", "Сообщает, когда у новой игры появляются дропы", "Новое на {platform}: {names} ({count})", "Экспорт данных", "Скачайте историю и статистику", "Экспорт CSV", "Правила", "Общие", "Месяц", "Год", "Навсегда", "Управлять",
+    "Этот ключ уже используется на другом устройстве.",
   ],
   ja: [
     "ドロップの守護者", "ファーム", "アクティビティ", "設定", "{platform}をファーム", "このプラットフォームの有効/無効",
@@ -187,6 +198,7 @@ const PACKS = {
     "成人向けコンテンツ", "成人向けコンテンツの警告を自動で承認します", "配信画質", "視聴中の配信に適用(Twitch)", "自動", "最低(帯域を節約)",
     "ファーム中", "現在ファームしているものはありません", "残り約{time}", "推定中…", "今回のセッションで{n}件受け取り", "次の予定", "キューは空です", "ドロップ", "進行中", "進行中のドロップはまだありません。次回のインベントリ確認後に進捗が表示されます。", "今すぐ確認", "ゲーム別の受け取り数", "今回のセッション", "累計", "Discord Webhook", "ドロップを受け取るたびにメッセージを送信", "スケジュール", "この時間帯のみファーム", "〜", "ブロックするチャンネル", "カンマ区切りの名前。視聴しません", "優先チャンネル", "カンマ区切りの名前。配信中なら優先して視聴", "ドロップの進捗はTwitchのみ対応", "時",
     "DropWarden Pro", "基本のファームは永久に無料。Proは便利機能を追加します。", "ライセンスキー", "有効化", "削除", "Pro有効。ありがとうございます！", "このキーは無効です。", "ライセンスサーバーに接続できません。後でもう一度お試しください。", "Proはまだ利用できません。", "Proを入手", "Pro機能", "アクセントカラー", "DropWardenをカスタマイズ", "グリーン", "バイオレット", "ブルー", "アンバー", "ローズ", "新ゲーム通知", "新しいゲームにドロップが追加されると通知します", "{platform}の新着：{names}（{count}）", "データをエクスポート", "履歴と統計をダウンロード", "CSVを出力", "ルール", "一般", "月額", "年額", "買い切り", "管理",
+    "このキーは既に別のデバイスで使用されています。",
   ],
   ko: [
     "드롭 수호자", "파밍", "활동", "설정", "{platform} 파밍", "이 플랫폼 켜기/끄기",
@@ -200,6 +212,7 @@ const PACKS = {
     "성인 콘텐츠", "성인 콘텐츠 경고를 자동으로 수락합니다", "방송 화질", "시청 중인 방송에 적용(Twitch)", "자동", "최저(대역폭 절약)",
     "파밍 중", "지금 파밍 중인 항목이 없습니다", "약 {time} 남음", "추정 중…", "이번 세션에서 {n}개 수령", "다음", "대기열 비어 있음", "드롭", "진행 중", "진행 중인 드롭이 아직 없습니다. 다음 인벤토리 확인 후 진행률이 표시됩니다.", "지금 확인", "게임별 수령 수", "이번 세션", "전체", "Discord 웹훅", "드롭을 받을 때마다 메시지 전송", "일정", "이 시간대에만 파밍", "~", "차단한 채널", "쉼표로 구분한 이름, 시청하지 않음", "선호 채널", "쉼표로 구분한 이름, 방송 중이면 우선 시청", "드롭 진행률은 Twitch에서만 지원됩니다", "시",
     "DropWarden Pro", "기본 파밍은 영원히 무료입니다. Pro는 편의 기능을 더합니다.", "라이선스 키", "활성화", "제거", "Pro 활성화됨. 감사합니다!", "유효하지 않은 키입니다.", "라이선스 서버에 연결할 수 없습니다. 나중에 다시 시도하세요.", "Pro는 아직 사용할 수 없습니다.", "Pro 구매", "Pro 기능", "강조 색상", "DropWarden 꾸미기", "초록", "보라", "파랑", "호박", "분홍", "새 게임 알림", "새 게임에 드롭이 생기면 알려줍니다", "{platform} 신규: {names} ({count})", "데이터 내보내기", "기록과 통계 다운로드", "CSV 내보내기", "규칙", "일반", "월간", "연간", "평생", "관리",
+    "이 키는 이미 다른 기기에서 사용 중입니다.",
   ],
   zh: [
     "你的掉落守护者", "挂机", "活动", "设置", "{platform} 挂机", "启用或停用此平台",
@@ -213,6 +226,7 @@ const PACKS = {
     "成人内容", "自动接受成人内容提示", "直播画质", "应用于正在观看的直播（Twitch）", "自动", "最低（节省带宽）",
     "正在挂机", "当前没有正在挂机的内容", "约剩 {time}", "估算中…", "本次会话已领取 {n} 个", "接下来", "队列为空", "掉落", "进行中", "暂无进行中的掉落。下次检查库存后会显示进度。", "立即检查", "按游戏统计领取数", "本次会话", "累计", "Discord Webhook", "每领取一个掉落就发送一条消息", "时间表", "仅在这些时段挂机", "至", "屏蔽的频道", "以逗号分隔的名称，永不观看", "偏好的频道", "以逗号分隔的名称，直播时优先观看", "掉落进度仅支持 Twitch", "时",
     "DropWarden Pro", "基础挂机永久免费。Pro 提供更多便利功能。", "许可证密钥", "激活", "移除", "Pro 已激活。谢谢！", "此密钥无效。", "无法连接许可证服务器，请稍后再试。", "Pro 暂未开放。", "获取 Pro", "Pro 功能", "主题色", "个性化 DropWarden", "绿色", "紫色", "蓝色", "琥珀色", "玫红色", "新游戏提醒", "新游戏有掉宝时通知你", "{platform} 新增：{names}（{count}）", "导出数据", "下载你的历史和统计", "导出 CSV", "规则", "常规", "按月", "按年", "永久", "管理",
+    "此密钥已在另一台设备上使用。",
   ],
 };
 

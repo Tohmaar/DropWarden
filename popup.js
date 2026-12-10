@@ -319,7 +319,7 @@ async function activate() {
   const result = await api.runtime.sendMessage({ type: "activateLicense", key: $("licenseKey").value });
   $("licenseActivate").disabled = !proAvailable();
   if (!result?.ok) showLicenseMessage(result?.reason === "network" ? "proNetwork" : result?.reason === "unavailable" ? "proUnavailable" : "proInvalid");
-  else if (!result.valid) showLicenseMessage("proInvalid");
+  else if (!result.valid) showLicenseMessage(result.used ? "proUsed" : "proInvalid");
   else $("licenseKey").value = "";
 }
 

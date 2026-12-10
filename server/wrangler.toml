@@ -4,6 +4,7 @@ compatibility_date = "2026-12-01"
 
 [vars]
 SITE_URL = "https://tohmaar.github.io/DropWarden/"
+MANAGED_PAYMENTS = "true"
 AUTOMATIC_TAX = "false"
 PRICE_MONTHLY = ""
 PRICE_YEARLY = ""

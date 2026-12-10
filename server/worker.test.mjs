@@ -12,7 +12,7 @@ const env = {
   PRICE_MONTHLY: "price_m",
   PRICE_YEARLY: "price_y",
   PRICE_LIFETIME: "price_l",
-  LICENSES: { get: async (key) => store.get(key) ?? null, put: async (key, value) => void store.set(key, value) },
+  LICENSES: { get: async (key) => store.get(key) ?? null, put: async (key, value) => void store.set(key, value), delete: async (key) => void store.delete(key) },
   LIMITER: { limit: async () => ({ success: !limited }) },
 };
 
@@ -36,12 +36,15 @@ const signed = (payload, secret = env.STRIPE_WEBHOOK_SECRET, timestamp = Math.fl
 const call = (path, init) => worker.fetch(new Request(`https://api.test${path}`, init), env);
 let eventCounter = 0;
 const event = (type, object, id = `evt_${++eventCounter}`) => JSON.stringify({ id, type, data: { object } });
-const post = (path, body) => call(path, { method: "POST", body: JSON.stringify(body) });
+const DEVICE = "11111111-1111-4111-8111-111111111111";
+const OTHER_DEVICE = "22222222-2222-4222-8222-222222222222";
+const post = (path, body) => call(path, { method: "POST", body: JSON.stringify(path === "/verify" ? { device: DEVICE, ...body } : body) });
 
 let response = await call("/checkout?plan=yearly");
 assert.equal(response.status, 303);
 assert.equal(response.headers.get("location"), "https://checkout.stripe.test/pay");
 assert.match(stripeCalls.at(-1).body, /mode=subscription/);
+assert.match(stripeCalls.at(-1).body, /managed_payments%5Benabled%5D=true/);
 assert.equal((await call("/checkout?plan=nope")).status, 400);
 
 response = await call("/webhook", signed(event("checkout.session.completed", { id: "cs_1", mode: "payment", payment_status: "paid", customer: "cus_1" }), "wrong"));
@@ -131,6 +134,17 @@ await call("/webhook", signed(event("invoice.paid", { id: "in_7", subscription: 
 assert.equal((await (await post("/verify", { key: disputeKey })).json()).valid, true);
 await call("/webhook", signed(event("charge.dispute.created", { charge: "ch_d1", payment_intent: "pi_7" })));
 assert.deepEqual(await (await post("/verify", { key: disputeKey })).json(), { valid: false });
+
+const bindKey = store.get("session:cs_1");
+assert.equal((await (await post("/verify", { key: bindKey })).json()).valid, true);
+assert.deepEqual(await (await post("/verify", { key: bindKey, device: OTHER_DEVICE })).json(), { valid: false, reason: "used" });
+assert.deepEqual(await (await post("/verify", { key: bindKey, device: "bad" })).json(), { valid: false, reason: "device" });
+await post("/release", { key: bindKey, device: OTHER_DEVICE });
+assert.equal((await (await post("/verify", { key: bindKey, device: OTHER_DEVICE })).json()).reason, "used");
+await post("/release", { key: bindKey, device: DEVICE });
+assert.equal((await (await post("/verify", { key: bindKey, device: OTHER_DEVICE })).json()).valid, true);
+await post("/release", { key: bindKey, device: OTHER_DEVICE });
+assert.equal((await (await post("/verify", { key: bindKey })).json()).valid, true);
 
 const savedSecret = env.KEY_SECRET;
 env.KEY_SECRET = "short";

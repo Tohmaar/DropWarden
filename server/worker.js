@@ -13,6 +13,7 @@ const EVENT_TTL_S = 60 * 60 * 24 * 4;
 const PENDING_TTL_S = 60 * 60 * 24 * 7;
 const MAX_SUCCESS_ATTEMPTS = 20;
 const MIN_KEY_SECRET_LENGTH = 32;
+const DEVICE_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const STRIPE_API = "https://api.stripe.com/v1";
 
 const CORS = {
@@ -89,10 +90,14 @@ async function checkout(request, env) {
     "line_items[0][quantity]": "1",
     success_url: `${url.origin}/success?session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: env.SITE_URL,
-    allow_promotion_codes: "true",
   };
-  if (plan.mode === "payment") params.customer_creation = "always";
-  if (env.AUTOMATIC_TAX === "true") params["automatic_tax[enabled]"] = "true";
+  if (env.MANAGED_PAYMENTS === "false") {
+    params.allow_promotion_codes = "true";
+    if (plan.mode === "payment") params.customer_creation = "always";
+    if (env.AUTOMATIC_TAX === "true") params["automatic_tax[enabled]"] = "true";
+  } else {
+    params["managed_payments[enabled]"] = "true";
+  }
   const session = await stripe(env, "/checkout/sessions", params);
   return Response.redirect(session.url, 303);
 }
@@ -212,11 +217,26 @@ function isActive(record) {
   return end === null || end + GRACE_MS > Date.now();
 }
 
+async function readDevice(request) {
+  const { key, device } = await request.json().catch(() => ({}));
+  return { key, device: DEVICE_PATTERN.test(device ?? "") ? device : null };
+}
+
 async function verify(request, env) {
-  const { key } = await request.json().catch(() => ({}));
+  const { key, device } = await readDevice(request);
   const record = await readRecord(env, key);
   if (!record || !isActive(record)) return json({ valid: false });
+  if (!device) return json({ valid: false, reason: "device" });
+  const bound = await env.LICENSES.get(`bind:${key}`);
+  if (bound && bound !== device) return json({ valid: false, reason: "used" });
+  if (!bound) await env.LICENSES.put(`bind:${key}`, device);
   return json({ valid: true, plan: record.plan, expiresAt: record.expiresAt });
+}
+
+async function release(request, env) {
+  const { key, device } = await readDevice(request);
+  if (KEY_PATTERN.test(key ?? "") && device && (await env.LICENSES.get(`bind:${key}`)) === device) await env.LICENSES.delete(`bind:${key}`);
+  return json({ released: true });
 }
 
 async function portal(request, env) {
@@ -233,6 +253,7 @@ const ROUTES = {
   "/webhook": { method: "POST", handler: webhook },
   "/verify": { method: "POST", handler: verify, limited: true, cors: true },
   "/portal": { method: "POST", handler: portal, limited: true, cors: true },
+  "/release": { method: "POST", handler: release, limited: true, cors: true },
 };
 
 const withCors = (response) => {

@@ -216,17 +216,39 @@ async function alertNewGames(settings, platform, before, after) {
   });
 }
 
+async function deviceId() {
+  const stored = (await api.storage.local.get(DEVICE_STORAGE_KEY))[DEVICE_STORAGE_KEY];
+  if (stored) return stored;
+  const created = crypto.randomUUID();
+  await api.storage.local.set({ [DEVICE_STORAGE_KEY]: created });
+  return created;
+}
+
+async function releaseLicense(key) {
+  if (!proAvailable() || !LICENSE_KEY_PATTERN.test(key)) return;
+  try {
+    await fetch(`${PRO.apiUrl}/release`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ key, device: await deviceId() }),
+      signal: AbortSignal.timeout(LICENSE_REQUEST_TIMEOUT_MS),
+    });
+  } catch {
+    return;
+  }
+}
+
 async function checkLicense(key) {
-  if (!LICENSE_KEY_PATTERN.test(key)) return { valid: false, plan: "" };
+  if (!LICENSE_KEY_PATTERN.test(key)) return { valid: false, plan: "", used: false };
   const response = await fetch(`${PRO.apiUrl}/verify`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ key }),
+    body: JSON.stringify({ key, device: await deviceId() }),
     signal: AbortSignal.timeout(LICENSE_REQUEST_TIMEOUT_MS),
   });
   if (!response.ok) throw new Error(`license check failed: ${response.status}`);
   const body = await response.json();
-  return { valid: body.valid === true, plan: body.plan ?? "" };
+  return { valid: body.valid === true, plan: body.plan ?? "", used: body.reason === "used" };
 }
 
 async function activateLicense(key) {
@@ -234,9 +256,9 @@ async function activateLicense(key) {
   if (!proAvailable()) return { ok: false, reason: "unavailable" };
   if (trimmed === "") return { ok: false, reason: "invalid" };
   try {
-    const { valid, plan } = await checkLicense(trimmed);
+    const { valid, plan, used } = await checkLicense(trimmed);
     if (valid) await api.storage.local.set({ license: { key: trimmed, valid, plan, checkedAt: Date.now() } });
-    return { ok: true, valid };
+    return { ok: true, valid, used };
   } catch {
     return { ok: false, reason: "network" };
   }
@@ -423,7 +445,11 @@ async function handleExtensionMessage(message) {
     await startCatalogRefresh(settings, message.platform);
   }
   if (message.type === "activateLicense") return activateLicense(message.key);
-  if (message.type === "removeLicense") await api.storage.local.set({ license: { key: "", valid: false, plan: "", checkedAt: 0 } });
+  if (message.type === "removeLicense") {
+    const { license } = await api.storage.local.get("license");
+    await releaseLicense(license?.key ?? "");
+    await api.storage.local.set({ license: { key: "", valid: false, plan: "", checkedAt: 0 } });
+  }
   if (message.type === "skip") await skipCurrent(settings);
   if (message.type === "refreshProgress") {
     settings.state.lastClaim = 0;
