@@ -9,6 +9,10 @@ const SESSION_PATTERN = /^cs_[A-Za-z0-9_]{1,200}$/;
 const EXTENSION_ORIGIN = /^(chrome|moz)-extension:\/\/[a-z0-9-]{1,64}$/i;
 const APP_TAG = "dropwarden";
 const MAX_BODY_BYTES = 1024;
+const DONE = "done";
+const CLAIM_STALE_MS = 60 * 1000;
+const RESTORING_DISPUTE_STATUSES = ["won", "warning_closed"];
+const REFUND_REASON = "refund";
 const BIND_TTL_S = 60 * 60 * 24 * 90;
 const GRACE_MS = 3 * 24 * 60 * 60 * 1000;
 const SIGNATURE_TOLERANCE_S = 300;
@@ -130,7 +134,8 @@ async function completeCheckout(env, session) {
   if (session.mode === "subscription") await env.LICENSES.put(`sub:${session.subscription}`, key);
   if (session.mode === "payment" && session.payment_intent) {
     await env.LICENSES.put(`pi:${session.payment_intent}`, key);
-    if (await env.LICENSES.get(`revokedpi:${session.payment_intent}`)) await env.LICENSES.put(`revoked:${key}`, "1");
+    const early = await env.LICENSES.get(`revokedpi:${session.payment_intent}`);
+    if (early) await setRevoked(env, `revoked:${key}`, early);
   }
   await env.LICENSES.put(`session:${session.id}`, key, { expirationTtl: SESSION_TTL_S });
 }
@@ -152,7 +157,10 @@ async function recordInvoice(env, invoice) {
   await updateSubscription(env, subscriptionId, invoiceEnd(invoice));
   if (!subscriptionId) return;
   await env.LICENSES.put(`inv:${invoice.id}`, subscriptionId);
-  if (invoice.payment_intent) await env.LICENSES.put(`pisub:${invoice.payment_intent}`, subscriptionId);
+  if (!invoice.payment_intent) return;
+  await env.LICENSES.put(`pisub:${invoice.payment_intent}`, subscriptionId);
+  const early = await env.LICENSES.get(`revokedpi:${invoice.payment_intent}`);
+  if (early) await setRevoked(env, `revokedsub:${subscriptionId}`, early);
 }
 
 async function cancelSubscription(env, subscription) {
@@ -178,18 +186,26 @@ async function findLicense(env, charge) {
   return { key, subscriptionId };
 }
 
-async function revokeCharge(env, charge) {
-  const { key, subscriptionId } = await findLicense(env, charge);
-  if (key) await env.LICENSES.put(`revoked:${key}`, "1");
-  else if (subscriptionId) await env.LICENSES.put(`revokedsub:${subscriptionId}`, "1");
-  else if (charge.payment_intent) await env.LICENSES.put(`revokedpi:${charge.payment_intent}`, "1");
+async function setRevoked(env, name, reason) {
+  if ((await env.LICENSES.get(name)) !== REFUND_REASON) await env.LICENSES.put(name, reason);
 }
 
-async function restoreCharge(env, charge) {
+async function clearRevoked(env, name, reason) {
+  if ((await env.LICENSES.get(name)) === reason) await env.LICENSES.delete(name);
+}
+
+async function revokeCharge(env, charge, reason = REFUND_REASON) {
   const { key, subscriptionId } = await findLicense(env, charge);
-  if (key) await env.LICENSES.delete(`revoked:${key}`);
-  if (subscriptionId) await env.LICENSES.delete(`revokedsub:${subscriptionId}`);
-  if (charge.payment_intent) await env.LICENSES.delete(`revokedpi:${charge.payment_intent}`);
+  if (key) await setRevoked(env, `revoked:${key}`, reason);
+  else if (subscriptionId) await setRevoked(env, `revokedsub:${subscriptionId}`, reason);
+  else if (charge.payment_intent) await setRevoked(env, `revokedpi:${charge.payment_intent}`, reason);
+}
+
+async function restoreCharge(env, charge, reason) {
+  const { key, subscriptionId } = await findLicense(env, charge);
+  if (key) await clearRevoked(env, `revoked:${key}`, reason);
+  if (subscriptionId) await clearRevoked(env, `revokedsub:${subscriptionId}`, reason);
+  if (charge.payment_intent) await clearRevoked(env, `revokedpi:${charge.payment_intent}`, reason);
 }
 
 const disputedCharge = async (env, dispute) => (dispute.charge ? stripe(env, `/charges/${dispute.charge}`, {}, "GET") : dispute);
@@ -200,26 +216,34 @@ const HANDLERS = {
   "invoice.paid": recordInvoice,
   "customer.subscription.deleted": cancelSubscription,
   "charge.refunded": (env, object) => (object.refunded ? revokeCharge(env, object) : undefined),
-  "charge.dispute.created": async (env, object) => revokeCharge(env, await disputedCharge(env, object)),
-  "charge.dispute.closed": async (env, object) => (object.status === "won" ? restoreCharge(env, await disputedCharge(env, object)) : undefined),
+  "charge.dispute.created": async (env, object) => revokeCharge(env, await disputedCharge(env, object), `dispute:${object.id}`),
+  "charge.dispute.closed": async (env, object) =>
+    RESTORING_DISPUTE_STATUSES.includes(object.status) ? restoreCharge(env, await disputedCharge(env, object), `dispute:${object.id}`) : undefined,
 };
+
+async function alreadyHandled(env, seen) {
+  const state = await env.LICENSES.get(seen);
+  if (state === DONE) return true;
+  if (state && Date.now() - Number(state) < CLAIM_STALE_MS) return true;
+  await env.LICENSES.put(seen, String(Date.now()), { expirationTtl: EVENT_TTL_S });
+  return false;
+}
 
 async function webhook(request, env) {
   const body = await request.text();
   if (!(await signatureIsValid(body, request.headers.get("Stripe-Signature"), env.STRIPE_WEBHOOK_SECRET))) return json({ error: "bad signature" }, 400);
   const event = JSON.parse(body);
+  if (!event.data?.object) return json({ received: true });
   if (env.LIVEMODE && event.livemode !== (env.LIVEMODE === "true")) return json({ received: true });
   const seen = `evt:${event.id}`;
-  if (event.id) {
-    if (await env.LICENSES.get(seen)) return json({ received: true });
-    await env.LICENSES.put(seen, "1", { expirationTtl: EVENT_TTL_S });
-  }
+  if (event.id && (await alreadyHandled(env, seen))) return json({ received: true });
   try {
     await HANDLERS[event.type]?.(env, event.data.object);
   } catch (error) {
-    if (event.id) await env.LICENSES.delete(seen);
+    if (event.id) await env.LICENSES.delete(seen).catch(() => undefined);
     throw error;
   }
+  if (event.id) await env.LICENSES.put(seen, DONE, { expirationTtl: EVENT_TTL_S });
   return json({ received: true });
 }
 
@@ -303,9 +327,16 @@ async function portal(request, env) {
   return json({ url: session.url });
 }
 
+const busyPage = (request) => {
+  const url = new URL(request.url);
+  const retry = escapeHtml(`${url.pathname}${url.search}`);
+  const page = `<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="10;url=${retry}"><title>DropWarden Pro</title><p>Too many requests. This page retries in a few seconds.</p>`;
+  return new Response(page, { status: 429, headers: PAGE_HEADERS });
+};
+
 const ROUTES = {
   "/checkout": { method: "GET", handler: checkout, limited: true },
-  "/success": { method: "GET", handler: success, limited: true },
+  "/success": { method: "GET", handler: success, limited: true, page: true },
   "/webhook": { method: "POST", handler: webhook },
   "/verify": { method: "POST", handler: verify, limited: true, cors: true },
   "/portal": { method: "POST", handler: portal, limited: true, cors: true },
@@ -341,7 +372,7 @@ export default {
     if (!isConfigured(env)) return json({ error: "not configured" }, 503);
     try {
       if (route.limited && !(await allowed(request, env, path))) {
-        const limited = json({ error: "too many requests" }, 429);
+        const limited = route.page ? busyPage(request) : json({ error: "too many requests" }, 429);
         return route.cors ? withCors(limited, request) : limited;
       }
       const response = await route.handler(request, env);

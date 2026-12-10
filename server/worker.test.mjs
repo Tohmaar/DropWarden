@@ -23,6 +23,8 @@ globalThis.fetch = async (url, init) => {
   if (String(url).includes("/subscriptions/")) return Response.json({ items: { data: [{ current_period_end: Math.floor(Date.now() / 1000) + 86400 }] } });
   if (String(url).includes("/charges/ch_d1")) return Response.json({ id: "ch_d1", invoice: "in_7", payment_intent: "pi_7" });
   if (String(url).includes("/charges/ch_w")) return Response.json({ id: "ch_w", payment_intent: "pi_w" });
+  if (String(url).includes("/charges/ch_r")) return Response.json({ id: "ch_r", payment_intent: "pi_r" });
+  if (String(url).includes("/charges/ch_c")) return Response.json({ id: "ch_c", payment_intent: "pi_c" });
   if (String(url).includes("/charges/ch_d2")) return Response.json({ id: "ch_d2", payment_intent: "pi_8" });
   if (String(url).includes("/invoice_payments") && String(url).includes("pi_sub9")) return Response.json({ data: [{ invoice: "in_9" }] });
   if (String(url).includes("/invoice_payments")) return Response.json({ data: [] });
@@ -205,4 +207,40 @@ env.LIVEMODE = "true";
 await call("/webhook", signed(JSON.stringify({ id: "evt_test", livemode: false, type: "checkout.session.completed", data: { object: { id: "cs_t", mode: "payment", payment_status: "paid", metadata: { app: "dropwarden" } } } })));
 assert.equal(store.has("session:cs_t"), false);
 delete env.LIVEMODE;
+
+await call("/webhook", signed(event("checkout.session.completed", { id: "cs_r", mode: "payment", payment_status: "paid", metadata: { app: "dropwarden" }, customer: "cus_r", payment_intent: "pi_r" })));
+const refundedWonKey = store.get("session:cs_r");
+await call("/webhook", signed(event("charge.refunded", { refunded: true, payment_intent: "pi_r" })));
+await call("/webhook", signed(event("charge.dispute.created", { id: "dp_r", charge: "ch_r", payment_intent: "pi_r" })));
+await call("/webhook", signed(event("charge.dispute.closed", { id: "dp_r", status: "won", charge: "ch_r", payment_intent: "pi_r" })));
+assert.equal((await (await post("/verify", { key: refundedWonKey })).json()).valid, false);
+
+await call("/webhook", signed(event("checkout.session.completed", { id: "cs_c", mode: "payment", payment_status: "paid", metadata: { app: "dropwarden" }, customer: "cus_c", payment_intent: "pi_c" })));
+const closedKey = store.get("session:cs_c");
+await call("/webhook", signed(event("charge.dispute.created", { id: "dp_c", charge: "ch_c", payment_intent: "pi_c" })));
+assert.equal((await (await post("/verify", { key: closedKey })).json()).valid, false);
+await call("/webhook", signed(event("charge.dispute.closed", { id: "dp_c", status: "warning_closed", charge: "ch_c", payment_intent: "pi_c" })));
+assert.equal((await (await post("/verify", { key: closedKey })).json()).valid, true);
+
+await call("/webhook", signed(event("charge.refunded", { refunded: true, payment_intent: "pi_early_sub" })));
+await call("/webhook", signed(event("checkout.session.completed", { id: "cs_es", mode: "subscription", payment_status: "paid", metadata: { app: "dropwarden" }, customer: "cus_es", subscription: "sub_es" })));
+await call("/webhook", signed(event("invoice.paid", { id: "in_es", subscription: "sub_es", payment_intent: "pi_early_sub", lines: { data: [{ period: { end: Math.floor(Date.now() / 1000) + 86400 * 30 } }] } })));
+assert.equal((await (await post("/verify", { key: store.get("session:cs_es") })).json()).valid, false);
+
+store.set("evt:evt_stale", String(Date.now() - 120000));
+await call("/webhook", signed(event("checkout.session.completed", { id: "cs_st", mode: "payment", payment_status: "paid", metadata: { app: "dropwarden" }, customer: "cus_st" }, "evt_stale")));
+assert.ok(store.has("session:cs_st"));
+store.set("evt:evt_fresh", String(Date.now()));
+await call("/webhook", signed(event("checkout.session.completed", { id: "cs_fr", mode: "payment", payment_status: "paid", metadata: { app: "dropwarden" }, customer: "cus_fr" }, "evt_fresh")));
+assert.equal(store.has("session:cs_fr"), false);
+assert.equal(store.get("evt:evt_stale"), "done");
+
+assert.equal((await call("/webhook", signed(JSON.stringify({ id: "evt_empty", type: "invoice.paid" })))).status, 200);
+assert.equal((await call("/verify", { method: "OPTIONS", headers: { Origin: "https://evil.test" } })).headers.get("access-control-allow-origin"), null);
+
+limited = true;
+const busy = await call("/success?session_id=cs_1");
+assert.equal(busy.status, 429);
+assert.match(await busy.text(), /refresh/);
+limited = false;
 console.log("worker ok");
