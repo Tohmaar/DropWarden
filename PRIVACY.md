@@ -1,0 +1,27 @@
+# DropWarden – Privacy Policy
+
+_Last updated: 2026-12-10_
+
+DropWarden does not collect, transmit or sell any personal data. It has no server, no analytics, no tracking and no ads.
+
+## What is stored
+Everything stays on your device, in the browser's extension storage (`storage.local`): your settings, game queue, cached game lists, drop progress, statistics and claim history. Uninstalling the extension deletes it.
+
+## What the extension reads
+- Pages on `twitch.tv` and `kick.com`, only to find live streams with drops, read drop progress, and click claim buttons that you would otherwise click yourself.
+- It never reads, stores or sends your passwords, cookies, tokens or messages.
+
+## Optional network request
+If you paste a Discord webhook URL in the settings, DropWarden sends a short text message (platform and drop name) to that URL each time a drop is claimed. This is the only outgoing request the extension makes, it is off by default, and the URL stays on your device.
+
+## Permissions
+- `tabs`: open, reuse, mute and close the tabs used for farming.
+- `storage`: keep your settings and statistics locally.
+- `alarms`: run a check every minute to keep the farm going.
+- `notifications`: optionally tell you when a drop is claimed.
+- Host access to `twitch.tv` and `kick.com`: required to automate those two sites.
+
+## Contact
+Tohmaar – open an issue on the project's repository.
+
+DropWarden is an independent project, not affiliated with or endorsed by Twitch or Kick.

@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DropWarden</title>
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+<header class="top">
+  <img src="logo.svg" alt="" width="34" height="34">
+  <div class="brand"><h1>DROPWARDEN</h1><span data-i18n="tagline"></span></div>
+</header>
+
+<div class="views">
+  <section class="view" id="view-farm">
+    <div class="tabs" role="tablist">
+      <button class="tab" data-platform="twitch" role="tab"><i class="dot"></i>Twitch</button>
+      <button class="tab" data-platform="kick" role="tab"><i class="dot"></i>Kick</button>
+    </div>
+
+    <div class="card panel">
+      <div>
+        <b id="panelTitle"></b>
+        <small id="panelStatus"></small>
+      </div>
+      <label class="switch" data-i18n-title="enableTitle">
+        <input type="checkbox" id="platformOn">
+        <span class="track"></span>
+      </label>
+    </div>
+
+    <div class="card now" id="now">
+      <div class="now-head"><small data-i18n="nowFarming"></small><b id="nowGame"></b></div>
+      <div id="nowDrops"></div>
+      <p class="empty" id="nowEmpty"></p>
+      <div class="now-foot"><span id="earned"></span><span id="upNext"></span></div>
+    </div>
+
+    <div class="card">
+      <div class="toolbar">
+        <span id="catalogInfo"></span>
+        <button id="refresh" class="ghost small" data-i18n-title="refreshTitle" data-i18n="refresh"></button>
+      </div>
+      <div class="combo">
+        <input id="search" type="text" autocomplete="off" spellcheck="false">
+        <ul id="options" hidden></ul>
+      </div>
+      <h3 data-i18n="queue"></h3>
+      <ol id="queue"></ol>
+      <p class="empty" id="queueEmpty"></p>
+      <label class="row">
+        <span><span data-i18n="autoMode"></span><small data-i18n="autoModeHint"></small></span>
+        <span class="switch"><input type="checkbox" id="auto"><span class="track"></span></span>
+      </label>
+      <button id="skip" class="ghost wide" data-i18n="skip"></button>
+    </div>
+  </section>
+
+  <section class="view" id="view-drops" hidden>
+    <div class="card">
+      <div class="card-head"><h2 data-i18n="inProgress"></h2><button id="refreshProgress" class="ghost small" data-i18n="refreshProgress"></button></div>
+      <div id="progressList"></div>
+      <p class="empty" id="progressEmpty" data-i18n="noProgress"></p>
+    </div>
+    <div class="card">
+      <h2 data-i18n="claimedByGame"></h2>
+      <ul id="gameStats"></ul>
+    </div>
+  </section>
+
+  <section class="view" id="view-activity" hidden>
+    <h3 data-i18n="sessionLabel"></h3>
+    <div class="stats" id="sessionStats"></div>
+    <h3 data-i18n="totalLabel"></h3>
+    <div class="stats" id="stats"></div>
+    <div class="card">
+      <div class="card-head"><h2 data-i18n="claimedDrops"></h2><button id="clearHistory" class="ghost small" data-i18n="clear"></button></div>
+      <ul id="history"></ul>
+      <p class="empty" id="historyEmpty" data-i18n="historyEmpty"></p>
+    </div>
+  </section>
+
+  <section class="view" id="view-settings" hidden>
+    <div class="card">
+      <h2 data-i18n="autoClaim"></h2>
+      <label class="row">
+        <span><span data-i18n="drops"></span><small data-i18n="dropsHint"></small></span>
+        <span class="switch"><input type="checkbox" id="claimDrops"><span class="track"></span></span>
+      </label>
+      <label class="row">
+        <span><span data-i18n="points"></span><small data-i18n="pointsHint"></small></span>
+        <span class="switch"><input type="checkbox" id="points"><span class="track"></span></span>
+      </label>
+      <label class="row">
+        <span><span data-i18n="mature"></span><small data-i18n="matureHint"></small></span>
+        <span class="switch"><input type="checkbox" id="mature"><span class="track"></span></span>
+      </label>
+      <label class="row">
+        <span><span data-i18n="notifications"></span><small data-i18n="notificationsHint"></small></span>
+        <span class="switch"><input type="checkbox" id="notify"><span class="track"></span></span>
+      </label>
+    </div>
+    <div class="card">
+      <h2 data-i18n="frequency"></h2>
+      <label class="row">
+        <span><span data-i18n="checkEvery"></span><small data-i18n="checkEveryHint"></small></span>
+        <select id="claimMinutes">
+          <option value="5"></option>
+          <option value="15"></option>
+          <option value="30"></option>
+          <option value="60"></option>
+        </select>
+      </label>
+    </div>
+    <div class="card">
+      <label class="row">
+        <span><span data-i18n="webhook"></span><small data-i18n="webhookHint"></small></span>
+      </label>
+      <input class="text" id="webhook" type="url" placeholder="https://discord.com/api/webhooks/…" autocomplete="off" spellcheck="false">
+    </div>
+    <div class="card">
+      <label class="row">
+        <span><span data-i18n="schedule"></span><small data-i18n="scheduleHint"></small></span>
+        <span class="switch"><input type="checkbox" id="scheduleOn"><span class="track"></span></span>
+      </label>
+      <div class="hours">
+        <select id="scheduleFrom"></select>
+        <span data-i18n="scheduleTo"></span>
+        <select id="scheduleTo"></select>
+      </div>
+    </div>
+    <div class="card">
+      <span class="field"><span data-i18n="blocked"></span><small data-i18n="blockedHint"></small></span>
+      <input class="text" id="blocked" type="text" autocomplete="off" spellcheck="false">
+      <span class="field spaced"><span data-i18n="preferred"></span><small data-i18n="preferredHint"></small></span>
+      <input class="text" id="preferred" type="text" autocomplete="off" spellcheck="false">
+    </div>
+    <div class="card">
+      <label class="row">
+        <span><span data-i18n="quality"></span><small data-i18n="qualityHint"></small></span>
+        <select id="quality">
+          <option value="auto"></option>
+          <option value="1080">1080p</option>
+          <option value="720">720p</option>
+          <option value="480">480p</option>
+          <option value="lowest"></option>
+        </select>
+      </label>
+    </div>
+    <div class="card">
+      <label class="row">
+        <span data-i18n="language"></span>
+        <select id="language"></select>
+      </label>
+    </div>
+  </section>
+</div>
+
+<nav class="nav">
+  <button class="nav-item active" data-view="farm">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 20 5.5v6c0 5-3.4 8.4-8 10-4.6-1.6-8-5-8-10v-6z"/></svg>
+    <span data-i18n="farm"></span>
+  </button>
+  <button class="nav-item" data-view="drops">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c3 4 6 7 6 11a6 6 0 0 1-12 0c0-4 3-7 6-11z"/></svg>
+    <span data-i18n="dropsNav"></span>
+  </button>
+  <button class="nav-item" data-view="activity">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V10M10 19V5M16 19v-7M22 19H2"/></svg>
+    <span data-i18n="activity"></span>
+  </button>
+  <button class="nav-item" data-view="settings">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg>
+    <span data-i18n="settings"></span>
+  </button>
+</nav>
+<script src="i18n.js"></script>
+<script src="popup.js"></script>
+</body>
+</html>
