@@ -23,6 +23,8 @@ globalThis.fetch = async (url, init) => {
   if (String(url).includes("/subscriptions/")) return Response.json({ items: { data: [{ current_period_end: Math.floor(Date.now() / 1000) + 86400 }] } });
   if (String(url).includes("/charges/ch_d1")) return Response.json({ id: "ch_d1", invoice: "in_7", payment_intent: "pi_7" });
   if (String(url).includes("/charges/ch_d2")) return Response.json({ id: "ch_d2", payment_intent: "pi_8" });
+  if (String(url).includes("/invoice_payments") && String(url).includes("pi_sub9")) return Response.json({ data: [{ invoice: "in_9" }] });
+  if (String(url).includes("/invoice_payments")) return Response.json({ data: [] });
   if (String(url).endsWith("/billing_portal/sessions")) return Response.json({ url: "https://portal.stripe.test" });
   return Response.json({ error: { message: "unexpected" } }, { status: 500 });
 };
@@ -94,6 +96,13 @@ assert.equal((await (await post("/verify", { key: dupKey })).json()).valid, true
 await call("/webhook", signed(event("charge.refunded", { refunded: true, payment_intent: "pi_3" })));
 assert.deepEqual(await (await post("/verify", { key: dupKey })).json(), { valid: false });
 assert.equal((await post("/portal", { key: dupKey })).status, 404);
+
+await call("/webhook", signed(event("checkout.session.completed", { id: "cs_9", mode: "subscription", payment_status: "paid", customer: "cus_9", subscription: "sub_9" })));
+const refundedSubscriptionKey = store.get("session:cs_9");
+await call("/webhook", signed(event("invoice.paid", { id: "in_9", parent: { subscription_details: { subscription: "sub_9" } }, lines: { data: [{ period: { end: Math.floor(Date.now() / 1000) + 86400 * 30 } }] } })));
+assert.equal((await (await post("/verify", { key: refundedSubscriptionKey })).json()).valid, true);
+await call("/webhook", signed(event("charge.refunded", { refunded: true, payment_intent: "pi_sub9" })));
+assert.deepEqual(await (await post("/verify", { key: refundedSubscriptionKey })).json(), { valid: false });
 
 await call("/webhook", signed(event("invoice.paid", { parent: { subscription_details: { subscription: "sub_4" } }, lines: { data: [{ period: { end: Math.floor(Date.now() / 1000) + 86400 * 20 } }] } })));
 assert.ok(store.has("pending:sub_4"));

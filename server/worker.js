@@ -151,9 +151,17 @@ async function cancelSubscription(env, subscription) {
   await env.LICENSES.put(`canceled:${subscription.id}`, String(endedAt));
 }
 
+async function invoiceOfPaymentIntent(env, paymentIntent) {
+  if (!paymentIntent) return null;
+  const query = `?payment[type]=payment_intent&payment[payment_intent]=${encodeURIComponent(paymentIntent)}&limit=1`;
+  const payments = await stripe(env, `/invoice_payments${query}`, {}, "GET");
+  return payments.data?.[0]?.invoice ?? null;
+}
+
 async function revokeCharge(env, charge) {
+  const invoiceId = charge.invoice ?? (await invoiceOfPaymentIntent(env, charge.payment_intent));
   const subscriptionId =
-    (charge.invoice ? await env.LICENSES.get(`inv:${charge.invoice}`) : null) ??
+    (invoiceId ? await env.LICENSES.get(`inv:${invoiceId}`) : null) ??
     (charge.payment_intent ? await env.LICENSES.get(`pisub:${charge.payment_intent}`) : null);
   const key =
     (subscriptionId ? await env.LICENSES.get(`sub:${subscriptionId}`) : null) ??
