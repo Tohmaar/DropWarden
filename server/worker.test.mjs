@@ -243,4 +243,14 @@ const busy = await call("/success?session_id=cs_1");
 assert.equal(busy.status, 429);
 assert.match(await busy.text(), /refresh/);
 limited = false;
+
+await call("/webhook", signed(event("checkout.session.completed", { id: "cs_m", mode: "payment", payment_status: "paid", metadata: { app: "dropwarden" }, customer: "cus_m", payment_intent: "pi_c" })));
+const twoDisputesKey = store.get("session:cs_m");
+assert.equal(store.get("pi:pi_c"), twoDisputesKey);
+await call("/webhook", signed(event("charge.dispute.created", { id: "dp_a", charge: "ch_c", payment_intent: "pi_c" })));
+await call("/webhook", signed(event("charge.dispute.created", { id: "dp_b", charge: "ch_c", payment_intent: "pi_c" })));
+await call("/webhook", signed(event("charge.dispute.closed", { id: "dp_b", status: "won", charge: "ch_c", payment_intent: "pi_c" })));
+assert.equal((await (await post("/verify", { key: twoDisputesKey })).json()).valid, false);
+await call("/webhook", signed(event("charge.dispute.closed", { id: "dp_a", status: "won", charge: "ch_c", payment_intent: "pi_c" })));
+assert.equal((await (await post("/verify", { key: twoDisputesKey })).json()).valid, true);
 console.log("worker ok");

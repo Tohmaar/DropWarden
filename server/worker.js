@@ -135,7 +135,7 @@ async function completeCheckout(env, session) {
   if (session.mode === "payment" && session.payment_intent) {
     await env.LICENSES.put(`pi:${session.payment_intent}`, key);
     const early = await env.LICENSES.get(`revokedpi:${session.payment_intent}`);
-    if (early) await setRevoked(env, `revoked:${key}`, early);
+    if (early) await setRevoked(env, `revoked:${key}`, parseReasons(early));
   }
   await env.LICENSES.put(`session:${session.id}`, key, { expirationTtl: SESSION_TTL_S });
 }
@@ -160,7 +160,7 @@ async function recordInvoice(env, invoice) {
   if (!invoice.payment_intent) return;
   await env.LICENSES.put(`pisub:${invoice.payment_intent}`, subscriptionId);
   const early = await env.LICENSES.get(`revokedpi:${invoice.payment_intent}`);
-  if (early) await setRevoked(env, `revokedsub:${subscriptionId}`, early);
+  if (early) await setRevoked(env, `revokedsub:${subscriptionId}`, parseReasons(early));
 }
 
 async function cancelSubscription(env, subscription) {
@@ -186,12 +186,26 @@ async function findLicense(env, charge) {
   return { key, subscriptionId };
 }
 
-async function setRevoked(env, name, reason) {
-  if ((await env.LICENSES.get(name)) !== REFUND_REASON) await env.LICENSES.put(name, reason);
+function parseReasons(stored) {
+  if (!stored) return [];
+  try {
+    const reasons = JSON.parse(stored);
+    if (Array.isArray(reasons)) return reasons;
+  } catch {
+    return [REFUND_REASON];
+  }
+  return [REFUND_REASON];
+}
+
+async function setRevoked(env, name, reasons) {
+  const merged = new Set([...parseReasons(await env.LICENSES.get(name)), ...[reasons].flat()]);
+  await env.LICENSES.put(name, JSON.stringify([...merged]));
 }
 
 async function clearRevoked(env, name, reason) {
-  if ((await env.LICENSES.get(name)) === reason) await env.LICENSES.delete(name);
+  const remaining = parseReasons(await env.LICENSES.get(name)).filter((existing) => existing !== reason);
+  if (remaining.length === 0) await env.LICENSES.delete(name);
+  else await env.LICENSES.put(name, JSON.stringify(remaining));
 }
 
 async function revokeCharge(env, charge, reason = REFUND_REASON) {
