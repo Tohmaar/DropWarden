@@ -278,7 +278,11 @@ async function sendWebhook(settings, platform, text) {
     await fetch(settings.webhook, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ username: "DropWarden", content: translate(settings.language, "notifyMessage", { platform, text }) }),
+      body: JSON.stringify({
+        username: "DropWarden",
+        content: translate(settings.language, "notifyMessage", { platform, text: String(text).replace(/[@`*_~|>\\]/g, "").slice(0, 200) }),
+        allowed_mentions: { parse: [] },
+      }),
     });
   } catch {
     return;
