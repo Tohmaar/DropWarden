@@ -22,6 +22,6 @@ If you paste a Discord webhook URL in the settings, DropWarden sends a short tex
 - Host access to `twitch.tv` and `kick.com`: required to automate those two sites.
 
 ## Contact
-Tohmaar – open an issue on the project's repository.
+Tohmaar – https://github.com/Tohmaar/DropWarden/issues
 
 DropWarden is an independent project, not affiliated with or endorsed by Twitch or Kick.

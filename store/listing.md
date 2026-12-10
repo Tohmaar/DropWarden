@@ -52,7 +52,7 @@ Automatically watch Twitch and Kick streams that offer drops, and claim those dr
 - Remote code: none. No data is collected. The only outgoing request is the optional Discord webhook configured by the user.
 
 ## Privacy policy URL
-Host PRIVACY.md (for example GitHub Pages or a GitHub raw/blob URL) and paste the link.
+Privacy policy URL: https://tohmaar.github.io/DropWarden/PRIVACY.html
 
 ## Assets
 - Icon 128x128: icons/128.png
