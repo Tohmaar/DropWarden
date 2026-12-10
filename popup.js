@@ -4,6 +4,9 @@ const PLATFORMS = ["twitch", "kick"];
 const LABEL = { twitch: "Twitch", kick: "Kick" };
 const ACTIVE_WINDOW_MS = 3 * 60 * 1000;
 const MAX_OPTIONS = 60;
+const PAGE_SIZE = { queue: 3, history: 4 };
+const MAX_PROGRESS_CARDS = 3;
+const MAX_GAME_STATS = 4;
 
 const $ = (id) => document.getElementById(id);
 const normalize = (text) => text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -20,6 +23,8 @@ const t = (key, values) => translate(language, key, values);
 let platform = "twitch";
 let matches = [];
 let cursor = 0;
+const pages = { queue: 0, history: 0 };
+let group = "pro";
 
 const read = () => api.storage.local.get(null);
 const write = (patch) => api.storage.local.set(patch);
@@ -113,18 +118,41 @@ function renderNow() {
 
 function renderDrops() {
   const blocks = [];
+  let room = MAX_PROGRESS_CARDS;
   for (const target of PLATFORMS) {
     const progress = data.progress?.[target];
-    if (!progress || progress.drops.length === 0) continue;
-    blocks.push(el("div", { className: "platform-tag", textContent: LABEL[target] }), ...progress.drops.map((drop) => dropCard(target, drop)));
+    if (!progress || progress.drops.length === 0 || room === 0) continue;
+    const shown = progress.drops.slice(0, room);
+    room -= shown.length;
+    blocks.push(el("div", { className: "platform-tag", textContent: LABEL[target] }), ...shown.map((drop) => dropCard(target, drop)));
   }
   $("progressList").replaceChildren(...blocks);
   $("progressEmpty").hidden = blocks.length > 0;
-  const rows = Object.entries(data.gameStats ?? {}).map(([key, count]) => {
+  const rows = Object.entries(data.gameStats ?? {}).sort((a, b) => b[1] - a[1]).slice(0, MAX_GAME_STATS).map(([key, count]) => {
     const [target, slug] = [key.slice(0, key.indexOf(":")), key.slice(key.indexOf(":") + 1)];
     return el("li", {}, el("span", { textContent: `${LABEL[target] ?? target} · ${gameName(target, slug)}` }), el("b", { textContent: String(count) }));
   });
   $("gameStats").replaceChildren(...rows);
+}
+
+function paged(key, items, bar) {
+  const last = Math.max(0, Math.ceil(items.length / PAGE_SIZE[key]) - 1);
+  pages[key] = Math.min(pages[key], last);
+  const shift = (delta) => {
+    pages[key] += delta;
+    render();
+  };
+  bar.replaceChildren();
+  bar.hidden = last === 0;
+  if (last > 0) {
+    bar.append(
+      el("button", { className: "ghost small", textContent: "‹", disabled: pages[key] === 0, onclick: () => shift(-1) }),
+      el("span", { textContent: `${pages[key] + 1} / ${last + 1}` }),
+      el("button", { className: "ghost small", textContent: "›", disabled: pages[key] === last, onclick: () => shift(1) }),
+    );
+  }
+  const start = pages[key] * PAGE_SIZE[key];
+  return { start, rows: items.slice(start, start + PAGE_SIZE[key]) };
 }
 
 function renderQueue() {
@@ -132,7 +160,9 @@ function renderQueue() {
   const list = $("queue");
   list.replaceChildren();
   const known = new Set(gamesOf().map((game) => game.slug));
-  queue.forEach((slug, index) => {
+  const view = paged("queue", queue, $("queuePager"));
+  view.rows.forEach((slug, offset) => {
+    const index = view.start + offset;
     const current = (data.state?.targets?.[platform] ?? queue[0]) === slug && data.active?.[platform];
     const missing = known.size > 0 && !known.has(slug);
     const name = el("div", { className: "name" }, el("span", { textContent: gameName(platform, slug) }));
@@ -168,8 +198,9 @@ function renderActivity() {
   $("sessionStats").replaceChildren(...sessionCells.map(([value, label]) => el("div", { className: "stat" }, el("b", { textContent: String(value) }), el("span", { textContent: label }))));
   $("stats").replaceChildren(...cells.map(([value, label]) => el("div", { className: "stat" }, el("b", { textContent: String(value) }), el("span", { textContent: label }))));
   const history = data.history ?? [];
+  const historyView = paged("history", history, $("historyPager"));
   $("history").replaceChildren(
-    ...history.map((entry) =>
+    ...historyView.rows.map((entry) =>
       el(
         "li",
         {},
@@ -213,6 +244,88 @@ function translateStatic() {
   document.documentElement.lang = language;
   for (const node of document.querySelectorAll("[data-i18n]")) node.textContent = t(node.dataset.i18n);
   for (const node of document.querySelectorAll("[data-i18n-title]")) node.title = t(node.dataset.i18nTitle);
+  for (const node of document.querySelectorAll("[data-i18n-placeholder]")) node.placeholder = t(node.dataset.i18nPlaceholder);
+}
+
+const proActive = () => isPro(data.license);
+
+function applyTheme() {
+  const [accent, strong] = THEMES[proActive() ? data.theme : DEFAULT_THEME] ?? THEMES[DEFAULT_THEME];
+  document.documentElement.style.setProperty("--accent", accent);
+  document.documentElement.style.setProperty("--accent-strong", strong);
+}
+
+function showLicenseMessage(key) {
+  $("licenseMessage").textContent = key ? t(key) : "";
+  $("licenseMessage").hidden = !key;
+}
+
+function renderPro() {
+  const pro = proActive();
+  $("licenseForm").hidden = pro;
+  $("licenseActive").hidden = !pro;
+  $("licenseKey").disabled = !proAvailable();
+  $("licenseActivate").disabled = !proAvailable();
+  $("plans").hidden = pro || !proAvailable();
+  $("licenseManage").hidden = data.license?.plan !== "subscription";
+  $("proFeatures").classList.toggle("locked", !pro);
+  $("proFeatures").inert = !pro;
+  $("proFeatures").title = pro ? "" : t("proLocked");
+  if (!proAvailable() && !pro) showLicenseMessage("proUnavailable");
+  $("theme").replaceChildren(...Object.keys(THEMES).map((name) => el("option", { value: name, textContent: t(`theme${name[0].toUpperCase()}${name.slice(1)}`) })));
+  $("theme").value = data.theme in THEMES ? data.theme : DEFAULT_THEME;
+  $("newGameAlerts").checked = Boolean(data.newGameAlerts);
+}
+
+const csvCell = (value) => {
+  const text = String(value ?? "");
+  const safe = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
+  return `"${safe.replace(/"/g, '""')}"`;
+};
+
+function exportCsv() {
+  if (!proActive()) return;
+  const rows = [["type", "platform", "name", "value", "time"]];
+  for (const entry of data.history ?? []) rows.push(["claim", entry.platform, entry.text, entry.kind, new Date(entry.time).toISOString()]);
+  for (const [key, count] of Object.entries(data.gameStats ?? {})) {
+    const split = key.indexOf(":");
+    rows.push(["game", key.slice(0, split), gameName(key.slice(0, split), key.slice(split + 1)), count, ""]);
+  }
+  const blob = new Blob([rows.map((row) => row.map(csvCell).join(",")).join("\r\n")], { type: "text/csv" });
+  const link = el("a", { href: URL.createObjectURL(blob), download: "dropwarden.csv" });
+  link.click();
+  URL.revokeObjectURL(link.href);
+}
+
+async function openBillingPortal() {
+  const button = $("licenseManage");
+  button.disabled = true;
+  try {
+    const response = await fetch(`${PRO.apiUrl}/portal`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: data.license.key }), signal: AbortSignal.timeout(LICENSE_REQUEST_TIMEOUT_MS) });
+    if (response.status === 404) return showLicenseMessage("proInvalid");
+    const body = await response.json();
+    if (!response.ok || new URL(body.url).origin !== BILLING_PORTAL_ORIGIN) throw new Error("portal");
+    api.tabs.create({ url: body.url });
+  } catch {
+    showLicenseMessage("proNetwork");
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function activate() {
+  $("licenseActivate").disabled = true;
+  showLicenseMessage(null);
+  const result = await api.runtime.sendMessage({ type: "activateLicense", key: $("licenseKey").value });
+  $("licenseActivate").disabled = !proAvailable();
+  if (!result?.ok) showLicenseMessage(result?.reason === "network" ? "proNetwork" : result?.reason === "unavailable" ? "proUnavailable" : "proInvalid");
+  else if (!result.valid) showLicenseMessage("proInvalid");
+  else $("licenseKey").value = "";
+}
+
+function renderGroups() {
+  for (const tab of document.querySelectorAll(".subtab")) tab.classList.toggle("active", tab.dataset.group === group);
+  for (const card of document.querySelectorAll("#view-settings [data-group]:not(.subtab)")) card.hidden = card.dataset.group !== group;
 }
 
 function render() {
@@ -225,6 +338,9 @@ function render() {
   renderDrops();
   renderActivity();
   renderSettings();
+  renderPro();
+  renderGroups();
+  applyTheme();
 }
 
 async function refresh() {
@@ -298,6 +414,12 @@ function bind() {
       for (const view of document.querySelectorAll(".view")) view.hidden = view.id !== `view-${item.dataset.view}`;
     };
   }
+  for (const tab of document.querySelectorAll(".subtab")) {
+    tab.onclick = () => {
+      group = tab.dataset.group;
+      renderGroups();
+    };
+  }
   $("platformOn").onchange = (event) => write({ active: { ...data.active, [platform]: event.target.checked } });
   $("auto").onchange = (event) => write({ auto: { ...data.auto, [platform]: event.target.checked } });
   $("refresh").onclick = () => api.runtime.sendMessage({ type: "refreshCatalog", platform });
@@ -314,6 +436,14 @@ function bind() {
   for (const id of ["scheduleOn", "scheduleFrom", "scheduleTo"]) $(id).onchange = saveSchedule;
   $("refreshProgress").onclick = () => api.runtime.sendMessage({ type: "refreshProgress" });
   $("language").onchange = (event) => write({ language: event.target.value });
+  $("licenseActivate").onclick = activate;
+  $("licenseKey").onkeydown = (event) => { if (event.key === "Enter") activate(); };
+  $("licenseRemove").onclick = () => api.runtime.sendMessage({ type: "removeLicense" });
+  for (const button of document.querySelectorAll(".plan")) button.onclick = () => api.tabs.create({ url: `${PRO.apiUrl}/checkout?plan=${button.dataset.plan}` });
+  $("licenseManage").onclick = openBillingPortal;
+  $("theme").onchange = (event) => write({ theme: event.target.value });
+  $("newGameAlerts").onchange = (event) => write({ newGameAlerts: event.target.checked });
+  $("exportCsv").onclick = exportCsv;
   $("notify").onchange = (event) => write({ notify: event.target.checked });
   $("claimMinutes").onchange = (event) => write({ claimMinutes: Number(event.target.value) });
   const search = $("search");

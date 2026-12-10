@@ -1,0 +1,145 @@
+import assert from "node:assert/strict";
+import { createHmac } from "node:crypto";
+import worker from "./worker.js";
+
+const store = new Map();
+let limited = false;
+const env = {
+  STRIPE_SECRET_KEY: "sk_test",
+  STRIPE_WEBHOOK_SECRET: "whsec_test",
+  KEY_SECRET: "key_secret_test_0123456789_abcdefghijkl",
+  SITE_URL: "https://site.test/",
+  PRICE_MONTHLY: "price_m",
+  PRICE_YEARLY: "price_y",
+  PRICE_LIFETIME: "price_l",
+  LICENSES: { get: async (key) => store.get(key) ?? null, put: async (key, value) => void store.set(key, value) },
+  LIMITER: { limit: async () => ({ success: !limited }) },
+};
+
+const stripeCalls = [];
+globalThis.fetch = async (url, init) => {
+  stripeCalls.push({ url: String(url), body: String(init?.body ?? "") });
+  if (String(url).endsWith("/checkout/sessions")) return Response.json({ url: "https://checkout.stripe.test/pay" });
+  if (String(url).includes("/subscriptions/")) return Response.json({ items: { data: [{ current_period_end: Math.floor(Date.now() / 1000) + 86400 }] } });
+  if (String(url).includes("/charges/ch_d1")) return Response.json({ id: "ch_d1", invoice: "in_7", payment_intent: "pi_7" });
+  if (String(url).includes("/charges/ch_d2")) return Response.json({ id: "ch_d2", payment_intent: "pi_8" });
+  if (String(url).endsWith("/billing_portal/sessions")) return Response.json({ url: "https://portal.stripe.test" });
+  return Response.json({ error: { message: "unexpected" } }, { status: 500 });
+};
+
+const signed = (payload, secret = env.STRIPE_WEBHOOK_SECRET, timestamp = Math.floor(Date.now() / 1000)) => ({
+  method: "POST",
+  body: payload,
+  headers: { "Stripe-Signature": `t=${timestamp},v1=${createHmac("sha256", secret).update(`${timestamp}.${payload}`).digest("hex")}` },
+});
+
+const call = (path, init) => worker.fetch(new Request(`https://api.test${path}`, init), env);
+let eventCounter = 0;
+const event = (type, object, id = `evt_${++eventCounter}`) => JSON.stringify({ id, type, data: { object } });
+const post = (path, body) => call(path, { method: "POST", body: JSON.stringify(body) });
+
+let response = await call("/checkout?plan=yearly");
+assert.equal(response.status, 303);
+assert.equal(response.headers.get("location"), "https://checkout.stripe.test/pay");
+assert.match(stripeCalls.at(-1).body, /mode=subscription/);
+assert.equal((await call("/checkout?plan=nope")).status, 400);
+
+response = await call("/webhook", signed(event("checkout.session.completed", { id: "cs_1", mode: "payment", payment_status: "paid", customer: "cus_1" }), "wrong"));
+assert.equal(response.status, 400);
+response = await call("/webhook", signed(event("checkout.session.completed", { id: "cs_1", mode: "payment", payment_status: "paid", customer: "cus_1" }), env.STRIPE_WEBHOOK_SECRET, 1));
+assert.equal(response.status, 400);
+
+response = await call("/webhook", signed(event("checkout.session.completed", { id: "cs_1", mode: "payment", payment_status: "paid", customer: "cus_1" })));
+assert.equal(response.status, 200);
+const lifetimeKey = store.get("session:cs_1");
+assert.match(lifetimeKey, /^DW-[0-9A-F]{8}(-[0-9A-F]{8}){3}$/);
+assert.deepEqual(await (await post("/verify", { key: lifetimeKey })).json(), { valid: true, plan: "lifetime", expiresAt: null });
+assert.equal((await post("/verify", { key: lifetimeKey })).headers.get("access-control-allow-origin"), "*");
+assert.deepEqual(await (await post("/verify", { key: "DW-00000000-00000000-00000000-00000000" })).json(), { valid: false });
+assert.deepEqual(await (await post("/verify", { key: "<script>" })).json(), { valid: false });
+
+const successPage = await (await call("/success?session_id=cs_1")).text();
+assert.ok(successPage.includes(lifetimeKey));
+assert.ok(!(await (await call("/success?session_id=cs_unknown")).text()).includes("DW-"));
+
+await call("/webhook", signed(event("checkout.session.completed", { id: "cs_2", mode: "subscription", payment_status: "paid", customer: "cus_2", subscription: "sub_2" })));
+const subscriptionKey = store.get("session:cs_2");
+assert.equal((await (await post("/verify", { key: subscriptionKey })).json()).plan, "subscription");
+assert.equal((await (await post("/verify", { key: subscriptionKey })).json()).valid, true);
+assert.equal((await (await post("/portal", { key: subscriptionKey })).json()).url, "https://portal.stripe.test");
+
+await call("/webhook", signed(event("customer.subscription.deleted", { id: "sub_2" })));
+const record = JSON.parse(store.get(`key:${subscriptionKey}`));
+store.set(`key:${subscriptionKey}`, JSON.stringify({ ...record, expiresAt: Date.now() - 4 * 86400000 }));
+assert.equal((await (await post("/verify", { key: subscriptionKey })).json()).valid, false);
+
+await call("/webhook", signed(event("invoice.paid", { subscription: "sub_2", lines: { data: [{ period: { end: Math.floor(Date.now() / 1000) + 86400 * 30 } }] } })));
+assert.equal((await (await post("/verify", { key: subscriptionKey })).json()).valid, true);
+
+assert.equal((await post("/portal", { key: "DW-00000000-00000000-00000000-00000000" })).status, 404);
+assert.equal((await call("/nothing")).status, 404);
+const dupEvent = event("checkout.session.completed", { id: "cs_3", mode: "payment", payment_status: "paid", customer: "cus_3", payment_intent: "pi_3" }, "evt_dup");
+await call("/webhook", signed(dupEvent));
+const dupKey = store.get("session:cs_3");
+await call("/webhook", signed(dupEvent));
+await call("/webhook", signed(event("checkout.session.completed", { id: "cs_3", mode: "payment", payment_status: "paid", customer: "cus_3", payment_intent: "pi_3" })));
+assert.equal(store.get("session:cs_3"), dupKey);
+assert.equal(store.get("pi:pi_3"), dupKey);
+assert.equal((await (await post("/verify", { key: dupKey })).json()).valid, true);
+await call("/webhook", signed(event("charge.refunded", { refunded: false, payment_intent: "pi_3" })));
+assert.equal((await (await post("/verify", { key: dupKey })).json()).valid, true);
+await call("/webhook", signed(event("charge.refunded", { refunded: true, payment_intent: "pi_3" })));
+assert.deepEqual(await (await post("/verify", { key: dupKey })).json(), { valid: false });
+assert.equal((await post("/portal", { key: dupKey })).status, 404);
+
+await call("/webhook", signed(event("invoice.paid", { parent: { subscription_details: { subscription: "sub_4" } }, lines: { data: [{ period: { end: Math.floor(Date.now() / 1000) + 86400 * 20 } }] } })));
+assert.ok(store.has("pending:sub_4"));
+await call("/webhook", signed(event("checkout.session.async_payment_succeeded", { id: "cs_4", mode: "subscription", payment_status: "paid", customer: "cus_4", subscription: "sub_4" })));
+const pendingKey = store.get("session:cs_4");
+assert.ok(JSON.parse(store.get(`key:${pendingKey}`)).expiresAt > Date.now() + 86400 * 19 * 1000);
+await call("/webhook", signed(event("customer.subscription.deleted", { id: "sub_4", ended_at: Math.floor(Date.now() / 1000) - 86400 * 10 })));
+assert.deepEqual(await (await post("/verify", { key: pendingKey })).json(), { valid: false });
+
+assert.deepEqual(await (await post("/verify", { key: subscriptionKey })).json().then(({ valid }) => ({ valid })), { valid: true });
+assert.equal((await call("/verify")).status, 405);
+assert.equal((await call("/webhook", { method: "GET" })).status, 405);
+assert.equal((await call("/verify", { method: "OPTIONS" })).status, 204);
+assert.equal((await call("/checkout?plan=yearly", { method: "OPTIONS" })).status, 405);
+const successHeaders = (await call("/success?session_id=cs_1")).headers;
+assert.equal(successHeaders.get("referrer-policy"), "no-referrer");
+assert.match(successHeaders.get("content-security-policy"), /default-src 'none'/);
+assert.match(await (await call("/success?session_id=cs_unknown")).text(), /refresh/);
+assert.ok(!(await (await call("/success?session_id=cs_unknown&try=20")).text()).includes("refresh"));
+assert.equal((await call("/checkout?plan=yearly", {})).status, 303);
+const savedPrice = env.PRICE_YEARLY;
+env.PRICE_YEARLY = "";
+assert.equal((await call("/checkout?plan=yearly")).status, 503);
+env.PRICE_YEARLY = savedPrice;
+
+await call("/webhook", signed(event("checkout.session.completed", { id: "cs_5", mode: "subscription", payment_status: "paid", customer: "cus_5", subscription: "sub_5" })));
+const refundKey = store.get("session:cs_5");
+await call("/webhook", signed(event("invoice.paid", { id: "in_5", subscription: "sub_5", payment_intent: "pi_5", lines: { data: [{ period: { end: Math.floor(Date.now() / 1000) + 86400 * 30 } }] } })));
+assert.equal((await (await post("/verify", { key: refundKey })).json()).valid, true);
+await call("/webhook", signed(event("charge.refunded", { refunded: true, invoice: "in_5", payment_intent: "pi_5" })));
+assert.deepEqual(await (await post("/verify", { key: refundKey })).json(), { valid: false });
+await call("/webhook", signed(event("invoice.paid", { id: "in_6", subscription: "sub_5", lines: { data: [{ period: { end: Math.floor(Date.now() / 1000) + 86400 * 60 } }] } })));
+assert.equal((await (await post("/verify", { key: refundKey })).json()).valid, false);
+
+await call("/webhook", signed(event("checkout.session.completed", { id: "cs_7", mode: "subscription", payment_status: "paid", customer: "cus_7", subscription: "sub_7" })));
+const disputeKey = store.get("session:cs_7");
+await call("/webhook", signed(event("invoice.paid", { id: "in_7", subscription: "sub_7", lines: { data: [{ period: { end: Math.floor(Date.now() / 1000) + 86400 * 30 } }] } })));
+assert.equal((await (await post("/verify", { key: disputeKey })).json()).valid, true);
+await call("/webhook", signed(event("charge.dispute.created", { charge: "ch_d1", payment_intent: "pi_7" })));
+assert.deepEqual(await (await post("/verify", { key: disputeKey })).json(), { valid: false });
+
+const savedSecret = env.KEY_SECRET;
+env.KEY_SECRET = "short";
+assert.equal((await post("/verify", { key: lifetimeKey })).status, 503);
+env.KEY_SECRET = savedSecret;
+assert.match((await call("/success?session_id=cs_1")).headers.get("content-security-policy"), /frame-ancestors 'none'/);
+
+limited = true;
+assert.equal((await post("/verify", { key: lifetimeKey })).status, 429);
+assert.equal((await call("/checkout?plan=yearly")).status, 429);
+limited = false;
+console.log("worker ok");

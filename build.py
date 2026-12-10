@@ -3,15 +3,17 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).parent
-FILES = ["background.js", "content.js", "i18n.js", "popup.html", "popup.css", "popup.js", "logo.svg", "LICENSE"]
+FILES = ["background.js", "content.js", "i18n.js", "config.js", "popup.html", "popup.css", "popup.js", "logo.svg", "LICENSE"]
 ICONS = ["icons/16.png", "icons/48.png", "icons/128.png"]
-DROP_KEY = {"chrome": "scripts", "firefox": "service_worker"}
+BACKGROUND_SCRIPTS = ["config.js", "i18n.js", "background.js"]
+TARGETS = ("chrome", "firefox")
 
 
 def manifest_for(target):
     manifest = json.loads((ROOT / "manifest.json").read_text(encoding="utf-8"))
-    manifest["background"].pop(DROP_KEY[target])
-    if target == "chrome":
+    if target == "firefox":
+        manifest["background"] = {"scripts": BACKGROUND_SCRIPTS}
+    else:
         manifest.pop("browser_specific_settings")
     return json.dumps(manifest, indent=2, ensure_ascii=False)
 
@@ -27,5 +29,5 @@ def build(target):
     return path
 
 
-for target in DROP_KEY:
+for target in TARGETS:
     print(build(target))

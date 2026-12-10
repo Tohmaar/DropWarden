@@ -27,11 +27,7 @@
     }
   },
   "background": {
-    "service_worker": "background.js",
-    "scripts": [
-      "i18n.js",
-      "background.js"
-    ]
+    "service_worker": "background.js"
   },
   "content_scripts": [
     {
@@ -52,6 +48,9 @@
       "data_collection_permissions": {
         "required": [
           "none"
+        ],
+        "optional": [
+          "authenticationInfo"
         ]
       }
     }

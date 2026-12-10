@@ -12,7 +12,9 @@ Everything stays on your device, in the browser's extension storage (`storage.lo
 - It never reads, stores or sends your passwords, cookies, tokens or messages.
 
 ## Optional network request
-If you paste a Discord webhook URL in the settings, DropWarden sends a short text message (platform and drop name) to that URL each time a drop is claimed. This is the only outgoing request the extension makes, it is off by default, and the URL stays on your device.
+If you paste a Discord webhook URL in the settings, DropWarden sends a short text message (platform and drop name) to that URL each time a drop is claimed. This request is off by default, and the URL stays on your device.
+
+If you buy DropWarden Pro, the extension sends your license key to the DropWarden license server to check that it is valid, and opens Stripe-hosted pages for payment and subscription management. Payments are processed by Stripe; DropWarden never sees your card details. The server stores the license key, the plan, the Stripe customer and subscription identifiers and the expiry date. Without a license key, no request is made to the license server.
 
 ## Permissions
 - `tabs`: open, reuse, mute and close the tabs used for farming.

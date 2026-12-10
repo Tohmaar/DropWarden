@@ -9,6 +9,7 @@ Guardian of your drops. A cross-browser extension (Chrome, Edge, Brave, Opera, F
 - Auto-claims drops and Twitch channel points, accepts mature-content gates (optional).
 - Queue with "up next", auto mode, automatic rotation when a campaign is finished.
 - Stream quality, schedule, blocked and preferred channels, Discord webhook.
+- Optional Pro (monthly, yearly or lifetime, paid through Stripe): accent colors, new-game alerts, CSV export. Core farming stays free. The license server lives in `server/` (Cloudflare Worker).
 - 14 languages, English by default.
 
 ## Install from source

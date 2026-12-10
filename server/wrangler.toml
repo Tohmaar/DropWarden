@@ -1,0 +1,22 @@
+name = "dropwarden-license"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+SITE_URL = "https://tohmaar.github.io/DropWarden/"
+AUTOMATIC_TAX = "false"
+PRICE_MONTHLY = ""
+PRICE_YEARLY = ""
+PRICE_LIFETIME = ""
+
+[[kv_namespaces]]
+binding = "LICENSES"
+id = ""
+
+[[ratelimits]]
+name = "LIMITER"
+namespace_id = "1001"
+
+  [ratelimits.simple]
+  limit = 30
+  period = 60

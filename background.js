@@ -1,6 +1,6 @@
 const api = globalThis.browser ?? chrome;
 
-if (typeof importScripts === "function") importScripts("i18n.js");
+if (typeof importScripts === "function") importScripts("i18n.js", "config.js");
 
 const PLATFORMS = ["twitch", "kick"];
 const HOSTS = { "www.twitch.tv": "twitch", "kick.com": "kick" };
@@ -23,6 +23,7 @@ const CATALOG_TIMEOUT_MS = 180 * 1000;
 const WATCH_PING_MINUTES = 0.5;
 const HISTORY_LIMIT = 50;
 const SAMPLE_LIMIT = 6;
+const LICENSE_RECHECK_MS = 24 * 60 * 60 * 1000;
 const WEBHOOK_PATTERN = /^https:\/\/(discord|discordapp)\.com\/api\/webhooks\//;
 
 const emptyCatalog = () => ({ updated: 0, failedAt: 0, games: [] });
@@ -66,6 +67,9 @@ const defaults = () => ({
   blocked: [],
   preferred: [],
   history: [],
+  license: { key: "", valid: false, plan: "", checkedAt: 0 },
+  theme: DEFAULT_THEME,
+  newGameAlerts: false,
   state: freshState(),
 });
 
@@ -195,6 +199,62 @@ async function finishCatalog(settings, platform, tabId, games) {
   delete settings.state.catalogTabs[platform];
   await api.storage.local.set({ catalog: settings.catalog, state: settings.state });
   await api.tabs.remove(tabId);
+  await alertNewGames(settings, platform, previous.games, games);
+}
+
+async function alertNewGames(settings, platform, before, after) {
+  if (!isPro(settings.license) || !settings.newGameAlerts || !settings.notify || before.length === 0) return;
+  const known = new Set(before.map((game) => game.slug));
+  const added = after.filter((game) => !known.has(game.slug));
+  if (added.length === 0) return;
+  const names = added.slice(0, 3).map((game) => game.name).join(", ");
+  api.notifications.create({
+    type: "basic",
+    iconUrl: api.runtime.getURL("icons/128.png"),
+    title: "DropWarden",
+    message: translate(settings.language, "newGamesMessage", { platform: platform === "twitch" ? "Twitch" : "Kick", names, count: added.length }),
+  });
+}
+
+async function checkLicense(key) {
+  if (!LICENSE_KEY_PATTERN.test(key)) return { valid: false, plan: "" };
+  const response = await fetch(`${PRO.apiUrl}/verify`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ key }),
+    signal: AbortSignal.timeout(LICENSE_REQUEST_TIMEOUT_MS),
+  });
+  if (!response.ok) throw new Error(`license check failed: ${response.status}`);
+  const body = await response.json();
+  return { valid: body.valid === true, plan: body.plan ?? "" };
+}
+
+async function activateLicense(key) {
+  const trimmed = String(key ?? "").trim().toUpperCase();
+  if (!proAvailable()) return { ok: false, reason: "unavailable" };
+  if (trimmed === "") return { ok: false, reason: "invalid" };
+  try {
+    const { valid, plan } = await checkLicense(trimmed);
+    if (valid) await api.storage.local.set({ license: { key: trimmed, valid, plan, checkedAt: Date.now() } });
+    return { ok: true, valid };
+  } catch {
+    return { ok: false, reason: "network" };
+  }
+}
+
+async function revalidateLicense(settings) {
+  const { key, valid, checkedAt } = settings.license;
+  if (!proAvailable() || key === "" || Date.now() - checkedAt < LICENSE_RECHECK_MS) return;
+  let next;
+  try {
+    const { valid: nowValid, plan } = await checkLicense(key);
+    next = { key, valid: nowValid, plan: nowValid ? plan : settings.license.plan, checkedAt: Date.now() };
+  } catch {
+    if (!valid || Date.now() - checkedAt <= LICENSE_OFFLINE_LIMIT_MS) return;
+    next = { ...settings.license, valid: false };
+  }
+  const { license: current } = await api.storage.local.get("license");
+  if (current?.key === key) await api.storage.local.set({ license: next });
 }
 
 async function dropStuckCatalogTabs(settings) {
@@ -232,6 +292,7 @@ async function tick() {
   const settings = await load();
   await updateBadge(settings);
   await dropStuckCatalogTabs(settings);
+  await revalidateLicense(settings);
   const active = activePlatforms(settings);
   for (const platform of PLATFORMS) {
     if (!active.includes(platform) && settings.state.tabs[platform] !== undefined) await stopPlatform(settings, platform);
@@ -361,6 +422,8 @@ async function handleExtensionMessage(message) {
   if (message.type === "refreshCatalog" && PLATFORMS.includes(message.platform)) {
     await startCatalogRefresh(settings, message.platform);
   }
+  if (message.type === "activateLicense") return activateLicense(message.key);
+  if (message.type === "removeLicense") await api.storage.local.set({ license: { key: "", valid: false, plan: "", checkedAt: 0 } });
   if (message.type === "skip") await skipCurrent(settings);
   if (message.type === "refreshProgress") {
     settings.state.lastClaim = 0;
