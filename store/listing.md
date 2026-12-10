@@ -18,7 +18,8 @@ DropWarden is the guardian of your drops. Choose a game, and it takes care of th
 • Queue with "up next", auto mode, automatic switch when a campaign ends
 • Stream quality, schedule, blocked and preferred channels, Discord webhook
 • 14 languages (English by default)
-• No account, no server, no tracking: everything stays in your browser
+• No account, no tracking: everything stays in your browser
+• Optional DropWarden Pro (accent themes, new-game alerts, CSV export): monthly, yearly or lifetime license, one device
 
 Sign in to Twitch and/or Kick in the same browser. DropWarden is an independent project, not affiliated with Twitch or Kick.
 
@@ -33,7 +34,8 @@ DropWarden est le gardien de vos drops. Choisissez un jeu, il s'occupe du reste.
 • File d'attente avec « ensuite », mode auto, passage automatique à la fin d'une campagne
 • Qualité du stream, horaires, chaînes bloquées ou préférées, webhook Discord
 • 14 langues (anglais par défaut)
-• Aucun compte, aucun serveur, aucun suivi : tout reste dans votre navigateur
+• Aucun compte, aucun suivi : tout reste dans votre navigateur
+• DropWarden Pro optionnel (thèmes, alertes nouveaux jeux, export CSV) : licence mensuelle, annuelle ou à vie, un appareil
 
 Connectez-vous à Twitch et/ou Kick dans le même navigateur. Projet indépendant, non affilié à Twitch ni à Kick.
 
@@ -49,7 +51,7 @@ Automatically watch Twitch and Kick streams that offer drops, and claim those dr
 - alarms: wake the background worker every minute to keep the farm running.
 - notifications: optional notification when a drop is claimed.
 - Host permissions (https://www.twitch.tv/*, https://kick.com/*): content script that selects streams, reads drop progress and clicks claim buttons.
-- Remote code: none. No data is collected. The only outgoing request is the optional Discord webhook configured by the user.
+- Remote code: none. No browsing data is collected. Outgoing requests: the optional Discord webhook configured by the user, and, only with a Pro license key, the license check on https://dropwarden-license.thomasdonline.workers.dev (key and anonymous device id).
 
 ## Privacy policy URL
 Privacy policy URL: https://tohmaar.github.io/DropWarden/PRIVACY.html
