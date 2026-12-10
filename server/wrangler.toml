@@ -6,13 +6,13 @@ compatibility_date = "2026-12-01"
 SITE_URL = "https://tohmaar.github.io/DropWarden/"
 MANAGED_PAYMENTS = "true"
 AUTOMATIC_TAX = "false"
-PRICE_MONTHLY = ""
-PRICE_YEARLY = ""
-PRICE_LIFETIME = ""
+PRICE_MONTHLY = "price_1UlEcVEQ5B7VWxpS8Wvary3W"
+PRICE_YEARLY = "price_1UlEcaEQ5B7VWxpSwB8NMjF6"
+PRICE_LIFETIME = "price_1UlEkvEQ5B7VWxpSFMDI8dse"
 
 [[kv_namespaces]]
 binding = "LICENSES"
-id = ""
+id = "ab0ee67e9e00427a91b1f1d8f5b598a6"
 
 [[ratelimits]]
 name = "LIMITER"

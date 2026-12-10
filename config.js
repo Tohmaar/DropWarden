@@ -1,5 +1,5 @@
 const PRO = {
-  apiUrl: "",
+  apiUrl: "https://dropwarden-license.thomasdonline.workers.dev",
 };
 
 const THEMES = {
